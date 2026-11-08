@@ -37,3 +37,7 @@ section 4.
   scope parsing has one home.
 - 2026-11-07: CI actions pinned to exact tags: checkout `v7.0.1`, setup-node `v7.1.0`,
   pnpm/action-setup `v6.1.0` (`v6.1.1` was under two weeks old). Node 24 in CI.
+- 2026-11-07: M0 deployed. Both apps answer `/api/health` and render their pages on
+  `workers.dev`, deployed from their own folders with `pnpm run deploy`. The deploy
+  writes the Cloudflare account ID and Worker name into each `void.lock.json`, which is
+  committed per TECH_STACK.

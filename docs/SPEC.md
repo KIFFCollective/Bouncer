@@ -1,6 +1,6 @@
 # Bouncer Spec
 
-Status: v0.4, 2026-11-07. Decisions confirmed; M0 in progress.
+Status: v0.4, 2026-11-07. Decisions confirmed; M0 deployed.
 
 ## 1. Purpose
 
@@ -340,6 +340,6 @@ Open work is tracked in `docs/TODO.md`. The unverified claims are:
   claim hooks exist.
 - Whether org roles feed API key default permissions automatically, or must be wired.
 - Worker service bindings for auth calls: docs not read.
-- Whether `void deploy` works from an app subfolder of the pnpm workspace. Install,
-  dev, check, test and build were proven in M0 (TECH_STACK 8.5).
+- (Settled in M0: install, dev, check, test, build and deploy all work in the pnpm
+  workspace. See TECH_STACK 8.5.)
 - Whether Void page actions already check `Origin` (section 11).

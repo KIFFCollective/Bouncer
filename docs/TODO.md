@@ -8,9 +8,7 @@ Open work. **[Agent]** items a coding agent can do. **[Operator]** items need th
 - [x] **[Operator]** Confirm the copyright holder name for `LICENSE.md` ("KIFF
       Collective").
 - [x] **[Operator]** Approve `AGENTS.md`.
-- [ ] **[Operator]** M0 deploy: run `pnpm run deploy` in `apps/auth-server` and then in
-      `apps/demo-app`, signing in to Cloudflare when asked. Commit any files the
-      deploy changes (`void.lock.json`, `void.config.ts`).
+- [x] **[Operator]** M0 deploy of both apps to `workers.dev`.
 - [ ] **[Operator]** Push the repo to GitHub so CI runs (branch `main` or `master`).
 - [ ] **[Operator]** Provide a custom domain (or test subdomain) on Cloudflare before M1
       (D15).
@@ -22,8 +20,9 @@ Open work. **[Agent]** items a coding agent can do. **[Operator]** items need th
 VERIFY items. Each one gets a `docs/DECISIONS.md` line when checked.
 
 - [x] **[Agent]** Void and Vite+ run inside a pnpm workspace (TECH_STACK 8.5).
-- [ ] **[Agent]** `void deploy` works from an app subfolder (after the operator's first
-      deploy).
+- [x] **[Agent]** `void deploy` works from an app subfolder.
+- [ ] **[Agent]** Before others use `auth-server` as a template: `void.lock.json` now
+      holds the operator's Cloudflare account ID. Decide how a new deployer replaces it.
 - [x] **[Agent]** pnpm version to pin, how to install it without Corepack, and the
       setting name for allowed build scripts (TECH_STACK 8.5, 9.10).
 - [x] **[Agent]** `vp pack` builds the libraries and removes `.ts` import extensions

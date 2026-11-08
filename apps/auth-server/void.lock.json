@@ -2,7 +2,9 @@
   "version": 1,
   "source": {},
   "resolved": {
-    "compatibility_date": "2026-02-24"
+    "compatibility_date": "2026-02-24",
+    "account_id": "2410c4a296b515d5b4d9084926ecc4f2",
+    "name": "auth-server"
   },
-  "text": "{\n  \"compatibility_date\": \"2026-02-24\"\n}\n"
+  "text": "{\n  \"compatibility_date\": \"2026-02-24\",\n  \"account_id\": \"2410c4a296b515d5b4d9084926ecc4f2\",\n  \"name\": \"auth-server\"\n}\n"
 }
