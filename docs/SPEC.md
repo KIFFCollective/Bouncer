@@ -1,368 +1,345 @@
-\# Bouncer (CompanyAuth) Spec
+# Bouncer Spec
 
+Status: v0.4, 2026-11-07. Decisions confirmed; M0 in progress.
 
+## 1. Purpose
 
-Working title. Status: draft v0.1, 2026-11-06.
+Give every new tool at company.com one consistent identity and one consistent way to
+accept API credentials, so no app re-implements auth. One auth server
+(auth.company.com) owns identity and mints credentials. Every app uses a small kit that
+turns whatever credential arrives into the same `Principal`, then asks `can()`.
 
+This repo builds the auth helpers for apps that run on KIFF's Full Stack Cloudflare
+setup (`docs/TECH_STACK.md`). It is mainly a set of utilities, not a product app. It
+holds two library packages published to npm (`core`, `kit`), one template app that a
+company deploys as its auth server, and one demo app that proves the kit works. The
+target consumer of `kit` is a Void native app on that stack.
 
+`company.com` throughout this spec is a placeholder for the deploying company's domain.
 
-\## 1. Purpose
+Stack: TypeScript, Cloudflare Workers, Better Auth, on the same Full Stack Cloudflare
+setup. Section 6 says which parts apply to which workspace.
 
+Where this spec and TECH_STACK conflict, this spec wins. TECH_STACK was written for a
+single web app; this project is a multi-package repo whose output other apps consume.
+Each override is noted where it applies.
 
-
-Give every new tool at company.com one consistent identity and one consistent way to accept API credentials, so no app re-implements auth. One auth server (auth.company.com) owns identity and mints credentials. Every app uses a small kit that turns whatever credential arrives into the same `Principal`, then asks `can()`.
-
-
-
-Stack: TypeScript, Cloudflare Workers, Better Auth.
-
-
-
-\## 2. Goals and non-goals
-
-
+## 2. Goals and non-goals
 
 Goals:
 
-\- A person has one login across all apps.
-
-\- Scripts and CLIs authenticate with user-owned or org-owned API keys, like a developer console.
-
-\- Third parties can be given delegated access through OAuth when needed.
-
-\- Adding app N takes under an hour and needs no auth design thinking.
-
-\- Roles are assigned centrally. All apps share one permission vocabulary.
-
-
+- A person has one login across all apps.
+- Scripts and CLIs authenticate with user-owned or org-owned API keys, like a developer
+  console.
+- Third parties can be given delegated access through OAuth when needed.
+- Adding app N takes under an hour and needs no auth design thinking.
+- Roles are assigned centrally. All apps share one permission vocabulary.
 
 Non-goals for v1:
 
-\- SAML, in either direction.
+- SAML, in either direction.
+- Per-object permissions (ownership, sharing).
+- A stable public API. The packages are public on npm, but until `1.0.0` minor
+  versions may break things.
+- Supporting apps that are not on the Full Stack Cloudflare setup. They may work, but
+  nothing is tested or documented for them.
+- Replacing or forking Better Auth.
 
-\- Per-object permissions (ownership, sharing).
+## 3. Principles
 
-\- A public SDK release.
+The principles in `docs/TECH_STACK.md` section 2 apply in full. Two are worth repeating
+here because they shape this project most:
 
-\- Replacing or forking Better Auth.
+- Lego blocks: use what Void and Better Auth already provide. The auth server is mostly
+  configuration, not custom code.
+- Never trust written-down external API facts blindly. Anything marked VERIFY is checked
+  against current official docs before it is relied on. Better Auth's OAuth provider is
+  moving quickly, so this matters here.
 
+Project-specific principles:
 
+- Libraries stay small. `core` has no runtime dependencies. `kit` adds as few as
+  possible, because it is bundled into every app's Worker.
+- Fail closed. When in doubt, `verify()` returns an error or null, never a principal.
 
-\## 3. Decisions to confirm
+## 4. Decisions
 
+All decisions below were confirmed by the operator on 2026-11-07. Each has a line in
+`docs/DECISIONS.md`.
 
+| ID  | Decision                                                                                                 | Why                                                                                                                   | Cost or revisit when                                                                                                                                                  |
+| --- | -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D1  | First-party apps share one session cookie on `.company.com`                                              | Simplest, fewest moving parts                                                                                         | Every subdomain can read the cookie. Untrusted or outsider-run tools must use another domain or OAuth. Revisit if any app hosts user content                           |
+| D2  | The auth server ships as a template app, not a published package                                         | Better Auth's OAuth provider is changing quickly, and a template lets users upgrade on their own schedule             | Revisit once two deployments share identical config                                                                                                                   |
+| D3  | Permission catalog and role map live in `core`                                                           | Better Auth builds roles from one statements object, so one definition avoids mismatches                              | Auth owns the vocabulary. Apps add object-level checks in their own code                                                                                              |
+| D4  | Apps ask auth to validate sessions and keys. They never read its database                                | Auth stays the single owner of identity data                                                                          | One network call per check unless cached                                                                                                                              |
+| D5  | v1 accepts JWT access tokens only, no opaque tokens                                                      | Verify locally against the JWKS                                                                                       | Claims are frozen until expiry, so keep lifetimes short                                                                                                               |
+| D6  | Apps are Void native apps. Login, consent and key pages are server-rendered Svelte 5 Void pages          | No React (author preference). Matches the standard stack. Void routes run on Hono, which answers the old Hono question | Svelte files are not type-checked under TypeScript 7 (TECH_STACK trap 9.4), so page logic lives in `.ts` files                                                         |
+| D7  | One pnpm workspace holds every package and app                                                           | pnpm workspaces make cross-package links and per-package scripts simple                                               | Differs from the npm default in TECH_STACK. Covered by TECH_STACK module 8.5                                                                                          |
+| D8  | The Better Auth version is the one Void bundles (`1.7.12` at Void `1.4.0`)                               | Void configures Better Auth, and plugin versions must match its copy (TECH_STACK 8.1)                                 | We cannot take a Better Auth fix before Void ships it. Revisit if a needed OAuth provider fix is blocked                                                              |
+| D9  | `kit` depends only on `jose`. Hono is an optional peer dependency used by `requirePermission`            | Small Worker bundles. Apps that only use page loaders do not need the middleware                                      | No `zod` in `kit`: config is checked with plain code so `kit` does not force a `zod` version on apps. This is a simplicity versus consistency tradeoff with TECH_STACK |
+| D10 | `auth-server` uses Better Auth's OAuth provider plugin, not the `mcp()` plugin                           | This server is a general OAuth provider for many apps. Overrides TECH_STACK 8.2, which is for one app serving MCP      | VERIFY the plugin works through Void's `defineAuth`. The OIDC provider plugin is deprecated and not used                                                               |
+| D11 | CI runs `demo-app` against a locally started `auth-server` on each change                                | The examples are the integration tests. Overrides the TECH_STACK rule that smoke scripts never run in CI               | Slower CI. VERIFY that both apps start under `vp dev` in CI and share cookies on `localhost`                                                                          |
+| D12 | `core` and `kit` are published to public npm as `@kiffcollective/bouncer-core` and `@kiffcollective/bouncer-kit` | Apps in other repos need an install path. The scope ties the packages to KIFF (`@kiff` is taken)                      | Every release is public and permanent. Publishing needs the `@kiffcollective` npm org credentials in CI                                                               |
+| D13 | The whole repo is MIT licensed                                                                           | `core` and `kit` are bundled into every consuming app, so a copyleft license would bind those apps. Matches Better Auth, Hono and `jose` | None expected                                                                                                                                                         |
+| D14 | CSRF protection for cookie-authenticated writes is an Origin check inside `kit.verify()`                 | `SameSite` does not help, because every `*.company.com` subdomain is the same site. No tokens to render, so apps stay auth-free | Relies on browsers sending `Origin` or `Sec-Fetch-Site`. All current browsers do. Revisit if a supported client does not                                               |
+| D15 | M0 deploys to `workers.dev`. A custom domain is in place before M1                                       | M0 has no cookies, so it needs no domain. Shared cookies cannot use `workers.dev` (it is on the Public Suffix List)    | M1 is blocked until the operator provides the domain                                                                                                                  |
 
-| ID | Decision | Why | Cost or revisit when |
-
-|---|---|---|---|
-
-| D1 | First-party apps share one session cookie on `.company.com` | Simplest, fewest moving parts | Every subdomain can read the cookie. Untrusted or outsider-run tools must use another domain or OAuth. Revisit if any app hosts user content |
-
-| D2 | The provider ships as a template app, not a published package | Better Auth's OAuth provider is changing quickly, and a template lets users upgrade on their own schedule | Revisit once two deployments share identical config |
-
-| D3 | Permission catalog and role map live in `core` | Better Auth builds roles from one statements object, so one definition avoids mismatches | Auth owns the vocabulary. Apps add object-level checks in their own code |
-
-| D4 | Apps ask auth to validate sessions and keys. They never read its database | Auth stays the single owner of identity data | One network call per check unless cached |
-
-| D5 | v1 accepts JWT access tokens only, no opaque tokens | Verify locally against the JWKS | Claims are frozen until expiry, so keep lifetimes short |
-
-| D6 | No React. Login, consent and key pages are server-rendered HTML | Author preference | Framework assumed: Hono (confirm) |
-
-
-
-\## 4. Architecture
-
-
-
-```
-
-&#x20;browser (session cookie) ----+
-
-&#x20;script or CLI (x-api-key) ---+--> appN.company.com --verify()--> auth.company.com
-
-&#x20;external client (Bearer) ----+          |                       (Better Auth + D1)
-
-&#x20;                                        v
-
-&#x20;                      can(principal, resource, action)
-
-```
-
-
-
-Auth mints three credential types. Apps never mint credentials and never store passwords. Bearer tokens are verified locally against auth's JWKS. Sessions and API keys are validated by calling auth.
-
-
-
-\## 5. Repo layout
-
-
+## 5. Architecture
 
 ```
-
-CompanyAuth/
-
-&#x20; packages/
-
-&#x20;   core/          types, permission catalog, role map, claim names
-
-&#x20;   kit/           verify(), can(), middleware helpers
-
-&#x20; apps/
-
-&#x20;   auth-server/   provider template: Better Auth config, pages, migrations
-
-&#x20;   demo-app/      example app using the kit
-
-&#x20; package.json     workspaces
-
+ browser (session cookie) ----+
+ script or CLI (x-api-key) ---+--> appN.company.com --verify()--> auth.company.com
+ external client (Bearer) ----+          |                       (Void + Better Auth + D1)
+                                         v
+                       can(principal, resource, action)
 ```
 
+Auth mints three credential types. Apps never mint credentials and never store
+passwords. Bearer tokens are verified locally against auth's JWKS. Sessions and API keys
+are validated by calling auth.
 
+## 6. Stack per workspace
 
-Dependency rule: `kit` imports `core`. `auth-server` imports `core`. `core` imports nothing. `kit` never imports from `auth-server`.
+Versions are the ones pinned in `docs/TECH_STACK.md` section 3. Every dependency is
+pinned exactly.
 
+| Concern         | `core`, `kit` (libraries)                                   | `auth-server`, `demo-app` (Void apps)                         |
+| --------------- | ----------------------------------------------------------- | ------------------------------------------------------------- |
+| Package manager | pnpm workspace (TECH_STACK 8.5)                             | same                                                          |
+| Language        | TypeScript 7, strict, explicit `.ts` imports                | same                                                          |
+| Toolchain       | Vite+: `vp check`, `vp test`; build per TECH_STACK 8.6      | Vite+ with `voidPlugin()` and `voidSvelte()`                  |
+| Framework       | none. Plain functions on the Fetch API `Request`            | Void native app mode, Svelte 5 pages, `routes/` on Hono       |
+| Runtime deps    | `core`: none. `kit`: `jose`, optional peer `hono`           | `void`, `@void/svelte`, `svelte`, `zod`, the workspace `core` |
+| Database        | none                                                        | `auth-server`: D1 + Drizzle via `void/db`. `demo-app`: none   |
+| Auth            | n/a                                                         | `auth-server`: TECH_STACK 8.1. `demo-app`: TECH_STACK 8.7     |
+| Deploy          | published to npm (D12, section 14)                          | `void deploy` from the app folder, each with `void.lock.json` |
 
+Parts of TECH_STACK that do not apply: Temporal and UUID v7 (Better Auth generates its
+own IDs; `jose` checks token times), storage, crons, queues, sandboxes, and the MCP
+server module (except the `.well-known` passthrough, see 11).
 
-\## 6. Packages
+## 7. Repo layout
 
+```
+bouncer/
+  pnpm-workspace.yaml    workspace list, overrides, allowed build scripts, peer rules
+  package.json           private root: pinned pnpm, scripts that fan out
+  tsconfig.base.json     strict settings shared by every workspace
+  .npmrc .editorconfig .gitattributes .gitignore
+  .github/workflows/     ci.yml
+  packages/
+    core/                @kiffcollective/bouncer-core
+      src/  test/  package.json  tsconfig.json  vite.config.ts
+    kit/                 @kiffcollective/bouncer-kit
+      src/  test/  package.json  tsconfig.json  vite.config.ts
+  apps/
+    auth-server/         provider template, standard Void layout (TECH_STACK 4),
+                         dev port 5180: void.config.ts vite.config.ts env.ts auth.ts
+                         db/ routes/ pages/ server/services/ test/ scripts/
+    demo-app/            example app using the kit, standard Void layout, no db/,
+                         dev port 5181
+  docs/
+  README.md  AGENTS.md  LICENSE.md
+```
 
+Dependency rule: `kit` imports `core`. `auth-server` imports `core`. `demo-app` imports
+`kit` and `core`. `core` imports nothing. `kit` never imports from `auth-server`.
+Workspace dependencies use `workspace:*`.
+
+Vocabulary:
+
+| Word in docs and UI | Name in code                                          |
+| ------------------- | ----------------------------------------------------- |
+| Bouncer             | the repo and the npm package prefix only              |
+| core                | `packages/core`, `@kiffcollective/bouncer-core`       |
+| kit                 | `packages/kit`, `@kiffcollective/bouncer-kit`         |
+| auth server         | `apps/auth-server` (not published)                    |
+
+## 8. Packages
 
 core:
 
-\- Types: `Principal`, `CredentialKind`, error codes.
-
-\- Permission catalog: resources mapped to allowed actions.
-
-\- Role map: role name to permissions.
-
-\- Constants: header names, claim names (`roles`, `groups`, `entitlements` per RFC 9068).
-
-\- No runtime dependencies.
-
-
+- Types: `Principal`, `CredentialKind`, error codes.
+- Permission catalog: resources mapped to allowed actions.
+- Role map: role name to permissions.
+- Constants: header names, claim names (`roles`, `groups`, `entitlements` per RFC 9068).
+- No runtime dependencies.
 
 kit:
 
-\- `createKit(config)`: auth URL, issuer, this app's audience, optional JWKS URL, optional custom fetcher (so a service binding can replace the public network).
-
-\- `verify(request)`: returns a `Principal` or null.
-
-\- `can(principal, resource, action)`: boolean.
-
-\- `requirePermission(resource, action)`: middleware for Hono.
-
-\- Avoid importing all of Better Auth. Prefer `jose` plus fetch, subject to the bundle check in section 14.
-
-
+- `createKit(config)`: auth URL, issuer, this app's audience, allowed origins for the
+  CSRF check (default: none besides the request's own origin), optional JWKS URL,
+  optional custom fetcher (so a service binding can replace the public network).
+- `verify(request)`: returns a `Principal` or null. Takes a plain Fetch API `Request`,
+  so it works in Void page loaders and actions as well as routes.
+- `can(principal, resource, action)`: boolean.
+- `requirePermission(resource, action)`: Hono middleware for Void `routes/`. VERIFY that
+  Void route files accept plain Hono middleware.
+- Do not import Better Auth. Use `jose` plus `fetch`, subject to the bundle check in 16.
 
 auth-server (template):
 
-\- Better Auth with: JWT, OAuth provider, API key, organization (access control from `core`).
+- A Void native app using the auth module (TECH_STACK 8.1): `auth.ts` with
+  `defineAuth`, spreading `defaults` explicitly.
+- Better Auth plugins: JWT, OAuth provider, API key, organization (access control from
+  `core`). Plugin tables must appear in `void db generate` output.
+- Login, consent, and an account page to create, list and revoke API keys, as Svelte
+  pages with server loaders and actions.
+- All business logic in `server/services/*`. Routes and pages are thin wrappers.
+- Cross-subdomain cookie config, trusted first-party clients, `trustedOrigins` for
+  Better Auth's own CSRF check, committed migrations.
+- Sign-up closed by default (invite only), enforced with a
+  `databaseHooks.user.create.before` hook that covers every sign-up path. Configurable.
+  Tested.
+- `client_credentials` disabled until an admin assigns scopes.
+- Secrets through `env.ts` and `void secret put`.
 
-\- Login, consent, and an account page to create, list and revoke API keys.
+demo-app:
 
-\- Cross-subdomain cookie config, trusted first-party clients, migrations.
+- A Void native app with no auth module and no database (TECH_STACK 8.7).
+- One page and one route behind `kit`, showing a session, an API key and a Bearer token
+  each producing a `Principal`, and a cross-origin form post being rejected.
 
-\- Sign-up closed by default (invite only). Configurable.
+## 9. Credentials and verify()
 
-\- `client\_credentials` disabled until an admin assigns scopes.
-
-
-
-\## 7. Credentials and verify()
-
-
-
-| Credential | Carried in | Minted by | Verified by | Principal kind |
-
-|---|---|---|---|---|
-
-| Session | Cookie | Login | Call to auth's session endpoint | `user` |
-
-| API key | `x-api-key` | Account page | Call to auth's key verify endpoint | `apiKey` |
-
-| Access token | `Authorization: Bearer` | OAuth flow | JWKS signature plus claim checks | `user` or `client` |
-
-
+| Credential   | Carried in              | Minted by    | Verified by                        | Principal kind     |
+| ------------ | ----------------------- | ------------ | ---------------------------------- | ------------------ |
+| Session      | Cookie                  | Login        | Call to auth's session endpoint    | `user`             |
+| API key      | `x-api-key`             | Account page | Call to auth's key verify endpoint | `apiKey`           |
+| Access token | `Authorization: Bearer` | OAuth flow   | JWKS signature plus claim checks   | `user` or `client` |
 
 Rules for `verify()`:
 
-1\. Explicit credentials beat ambient cookies. Order: Bearer, then `x-api-key`, then session cookie.
+1. Explicit credentials beat ambient cookies. Order: Bearer, then `x-api-key`, then
+   session cookie.
+2. First credential present wins. If it fails, fail closed. Never fall through to the
+   next.
+3. Bearer tokens must pass signature, `iss`, `aud` (this app), `exp`, and the `at+jwt`
+   type check. Reject anything that looks like a session JWT.
+4. The provider adds a custom claim marking machine tokens, because a machine token's
+   `sub` can be the client id. The kit trusts that claim only from a verified token.
+5. CSRF (D14): when the credential is the session cookie and the method is not `GET`,
+   `HEAD` or `OPTIONS`, the request must prove its origin before the session is checked.
+   It passes if `Origin` matches the request's own origin or a configured allowed
+   origin, or, when `Origin` is absent, if `Sec-Fetch-Site` is `same-origin`. Otherwise
+   fail closed. Bearer and API key requests skip this check, because browsers do not
+   attach those credentials on their own.
+6. No credential returns null (anonymous).
 
-2\. First credential present wins. If it fails, fail closed. Never fall through to the next.
+## 10. Principal and authorization
 
-3\. Bearer tokens must pass signature, `iss`, `aud` (this app), `exp`, and the `at+jwt` type check. Reject anything that looks like a session JWT.
-
-4\. The provider adds a custom claim marking machine tokens, because a machine token's `sub` can be the client id. The kit trusts that claim only from a verified token.
-
-5\. No credential returns null (anonymous).
-
-
-
-\## 8. Principal and authorization
-
-
-
-| Field | Meaning |
-
-|---|---|
-
-| `id` | Who is acting: user id, or client id for machine tokens |
-
-| `kind` | `user`, `apiKey`, or `client` |
-
-| `ownerUserId` | Owning user for user-owned keys |
-
-| `orgId` | Organization, if any |
-
-| `roles` | Role names from membership |
-
-| `permissions` | Effective permissions, already intersected (see below) |
-
-| `credentialId` | Session, key, or client id, for audit |
-
-
+| Field          | Meaning                                                 |
+| -------------- | ------------------------------------------------------- |
+| `id`           | Who is acting: user id, or client id for machine tokens |
+| `kind`         | `user`, `apiKey`, or `client`                           |
+| `ownerUserId`  | Owning user for user-owned keys                         |
+| `orgId`        | Organization, if any                                    |
+| `roles`        | Role names from membership                              |
+| `permissions`  | Effective permissions, already intersected (see below)  |
+| `credentialId` | Session, key, or client id, for audit                   |
 
 Effective permissions:
 
-\- Session: permissions derived from the user's roles.
-
-\- User-owned API key: key permissions intersected with the owner's current role permissions, so demoting a user narrows their keys.
-
-\- Org-owned API key: key permissions only.
-
-\- OAuth user token: scopes intersected with the user's role permissions.
-
-\- Machine token: scopes assigned by an admin.
-
-
-
-Scopes are written as `resource:action` (for example `files:read`), so mapping to permissions is trivial.
-
-
-
-Staleness policy: sessions and keys are validated live. The kit may cache per isolate, default off. Access tokens are short-lived. Session cookie caching is disabled in auth so a logged-out user cannot pass.
-
-
-
-\## 9. Cloudflare notes
-
-
-
-\- Better Auth is reported to need Drizzle or Kysely for D1. Verify.
-
-\- D1 bindings exist only inside the request handler, so initialize auth per request through a factory. Verify.
-
-\- Cookie domain `.company.com`. Secrets and signing keys stay in auth only.
-
-\- The kit's custom fetcher lets apps call auth over a Worker service binding. Evaluate.
-
-
-
-\## 10. Security requirements
-
-
-
-\- `iss` and `aud` are always checked explicitly. No defaults that accept.
-
-\- API keys hashed at rest, prefix stored for display, full key shown once.
-
-\- Keys and tokens never logged. Redact headers in errors.
-
-\- CSRF protection for state-changing requests that use cookies. Mechanism to decide.
-
-\- Cookies: httpOnly, secure. Untrusted subdomains go on a different registrable domain.
-
-\- Rate limits on sign-in and key verification.
-
-\- Audit trail for key create and revoke, and role changes. Evaluate the community audit log plugin.
-
-\- Secret rotation using Better Auth's versioned secrets.
-
-
-
-\## 11. Versioning and CI
-
-
-
-\- `core` and `kit` release in lockstep with the auth-server template tag.
-
-\- `better-auth` pinned to a tested range.
-
-\- CI runs the demo app against the demo auth server on each change. Examples are the integration tests.
-
-\- Release tooling: Changesets (preference, not a requirement).
-
-
-
-\## 12. Milestones
-
-
-
-| # | Deliverable | Done when |
-
-|---|---|---|
-
-| M0 | Repo skeleton, workspaces, CI, `core` types | Builds and tests pass in CI |
-
-| M1 | auth-server deployed: password login, org, JWT, cookie on `.company.com` | A user can log in and see the account page |
-
-| M2 | `kit.verify()` for sessions, `demo-app` behind it | Logging in once works on auth and demo-app |
-
-| M3 | API keys: create in account page, verify in kit with permissions | A script calls demo-app with a key, and a revoked key fails |
-
-| M4 | OAuth provider: first-party trusted client, then optional machine tokens | A Bearer token is accepted and a wrong-audience token is rejected |
-
-| M5 | Second app wired from docs alone | Under one hour, no auth code written |
-
-
-
-\## 13. Later, not v1
-
-
-
-\- Per-object permissions: policy engine behind an AuthZEN-style interface.
-
-\- Continuous access evaluation (CAEP) for faster revocation.
-
-\- Rich Authorization Requests, DPoP.
-
-\- Public release of `core` and `kit`.
-
-\- Backup identity paths (outage handling for auth).
-
-
-
-\## 14. Open questions and unverified claims
-
-
-
-Not verified in research so far:
-
-\- Whether the statements object from Better Auth's access control imports lightly enough for Worker bundles.
-
-\- D1 adapter requirement and per-request initialization (section 9).
-
-\- Whether Better Auth access tokens follow RFC 9068 fully, and exactly which custom claim hooks exist.
-
-\- Whether org roles feed API key default permissions automatically, or must be wired.
-
-\- Worker service bindings for auth calls: docs not read.
-
-\- The OAuth provider is moving quickly (issues seen on 1.7.2, docs for 1.6 and a 1.8 beta). Pick the version to pin.
-
-\- The OIDC provider plugin is being deprecated. Use the OAuth provider plugin.
-
-
-
-To decide:
-
-\- Final name and npm scope (availability unchecked).
-
-\- License.
-
-\- Whether Hono is the framework.
-
-\- CSRF mechanism for cookie-authenticated writes.
-
+- Session: permissions derived from the user's roles.
+- User-owned API key: key permissions intersected with the owner's current role
+  permissions, so demoting a user narrows their keys.
+- Org-owned API key: key permissions only.
+- OAuth user token: scopes intersected with the user's role permissions.
+- Machine token: scopes assigned by an admin.
+
+Scopes are written as `resource:action` (for example `files:read`), so mapping to
+permissions is trivial.
+
+Staleness policy: sessions and keys are validated live. The kit may cache per isolate,
+default off. Access tokens are short-lived. Session cookie caching is disabled in auth
+so a logged-out user cannot pass.
+
+## 11. Cloudflare and Void notes
+
+- D1 access goes through Drizzle via `void/db`. Void builds the Better Auth instance
+  from `auth.ts`, so we do not write a per-request factory. VERIFY both against
+  `node_modules/void/docs/` once installed.
+- Void only forwards `/api/auth/*` to Better Auth. The issuer is `<origin>/api/auth`.
+  Add `routes/.well-known/[...path].ts` so OAuth discovery URLs pass through
+  (TECH_STACK 8.2).
+- Set `compatibility_flags: ["global_fetch_strictly_public"]` on `auth-server` if it
+  ever fetches its own URL (TECH_STACK trap 9.1). VERIFY whether the OAuth provider does.
+- Routes that need the auth instance itself go through one wrapper around
+  `c.get("__voidAuth")` (void#661).
+- Domains (D15): M0 runs on `workers.dev`. From M1, both apps run on subdomains of the
+  operator's custom domain, and the cookie domain is that domain.
+- VERIFY whether Void page actions already check `Origin`. If they do, the kit check is
+  a second layer, not a replacement.
+- Secrets and signing keys stay in `auth-server` only.
+- The kit's custom fetcher lets apps call auth over a Worker service binding. Evaluate.
+- Rate limits: Better Auth defaults, with `rateLimit: { storage: "database" }`. Void
+  only rate limits deployed requests, so local tests do not exercise them.
+- Deploy problems: read `void project logs` first.
+
+## 12. Security requirements
+
+- `iss` and `aud` are always checked explicitly. No defaults that accept.
+- API keys hashed at rest, prefix stored for display, full key shown once.
+- Keys and tokens never logged. Redact headers in errors.
+- CSRF: Origin check in `kit` for apps (section 9, rule 5), Better Auth's `trustedOrigins` on the
+  auth server.
+- Cookies: httpOnly, secure. Untrusted subdomains go on a different registrable domain.
+- Rate limits on sign-in and key verification.
+- Audit trail for key create and revoke, and role changes. Evaluate the community audit
+  log plugin.
+- Secret rotation using Better Auth's versioned secrets.
+- Published packages are part of every consuming app's attack surface. Releases come
+  from CI only, never from a laptop.
+
+## 13. Testing
+
+- Unit tests in each workspace's `test/`, importing from `vite-plus/test`. They cover
+  plain functions: `can()`, permission intersection, claim checks, the CSRF rule, config
+  parsing.
+- Tests never call real services. Mock `fetch`. For JWT tests, sign tokens with a local
+  key from `jose` and serve a fake JWKS through the mocked fetcher.
+- Anything that needs running apps (log in on auth, call demo-app) is a smoke script in
+  `apps/*/scripts/`. CI runs them (D11).
+
+## 14. Versioning, distribution and CI
+
+- Semantic Versioning. First release `0.1.0`.
+- `core`, `kit` and the `auth-server` template release in lockstep, with one git tag.
+- `better-auth` follows Void (D8).
+- Inside this repo, packages are linked with `workspace:*`. Other apps install the
+  published packages from npm (D12). `publishConfig` sets `access: "public"` and points
+  `exports` at the built `dist/` (TECH_STACK 8.6).
+- CI runs `pnpm install --frozen-lockfile`, then `vp check`, `vp test` and the build in
+  every workspace.
+- CI also starts `auth-server` and `demo-app` locally and runs the demo-app smoke
+  scripts against them (D11). These scripts must not call real third-party services.
+- Release tooling: Changesets with a fixed version group (preference, not a
+  requirement). Publishing runs in CI with an npm token for `@kiffcollective`.
+
+## 15. Milestones and later work
+
+Milestones M0 to M5 live in `docs/roadmap/v1.md`. Later work, not v1:
+
+- Per-object permissions: policy engine behind an AuthZEN-style interface.
+- Continuous access evaluation (CAEP) for faster revocation.
+- Rich Authorization Requests, DPoP.
+- Backup identity paths (outage handling for auth).
+- A stable `1.0.0` API.
+
+## 16. Open questions and unverified claims
+
+Open work is tracked in `docs/TODO.md`. The unverified claims are:
+
+- Whether the statements object from Better Auth's access control imports lightly enough
+  for Worker bundles. `core` must define the catalog without importing Better Auth, and
+  `auth-server` converts it.
+- Whether Void's `defineAuth` accepts the API key, organization, JWT and OAuth provider
+  plugins plus cross-subdomain cookie settings without fighting Void's defaults.
+- Whether Better Auth access tokens follow RFC 9068 fully, and exactly which custom
+  claim hooks exist.
+- Whether org roles feed API key default permissions automatically, or must be wired.
+- Worker service bindings for auth calls: docs not read.
+- Whether `void deploy` works from an app subfolder of the pnpm workspace. Install,
+  dev, check, test and build were proven in M0 (TECH_STACK 8.5).
+- Whether Void page actions already check `Origin` (section 11).

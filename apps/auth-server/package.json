@@ -1,0 +1,27 @@
+{
+  "name": "auth-server",
+  "private": true,
+  "description": "Bouncer auth server template (Void + Better Auth + D1).",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "vp dev",
+    "build": "vp build",
+    "preview": "vp preview",
+    "check": "vp check",
+    "fix": "vp check --fix",
+    "test": "vp test run --passWithNoTests",
+    "deploy": "void deploy",
+    "postinstall": "void prepare"
+  },
+  "dependencies": {
+    "@kiffcollective/bouncer-core": "workspace:*",
+    "@void/svelte": "1.4.0",
+    "svelte": "5.57.2",
+    "void": "1.4.0"
+  },
+  "devDependencies": {
+    "typescript": "7.0.2",
+    "vite-plus": "1.4.0"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "name": "demo-app",
+  "private": true,
+  "description": "Example app protected by the Bouncer kit.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "vp dev",
+    "build": "vp build",
+    "preview": "vp preview",
+    "check": "vp check",
+    "fix": "vp check --fix",
+    "test": "vp test run --passWithNoTests",
+    "deploy": "void deploy",
+    "postinstall": "void prepare"
+  },
+  "dependencies": {
+    "@kiffcollective/bouncer-core": "workspace:*",
+    "@kiffcollective/bouncer-kit": "workspace:*",
+    "@void/svelte": "1.4.0",
+    "svelte": "5.57.2",
+    "void": "1.4.0"
+  },
+  "devDependencies": {
+    "typescript": "7.0.2",
+    "vite-plus": "1.4.0"
+  }
+}

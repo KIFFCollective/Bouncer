@@ -1,0 +1,36 @@
+{
+  "name": "@kiffcollective/bouncer-kit",
+  "version": "0.0.0",
+  "description": "Turns a session, API key or access token into a Bouncer Principal.",
+  "license": "MIT",
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.mts",
+        "default": "./dist/index.mjs"
+      }
+    },
+    "access": "public"
+  },
+  "scripts": {
+    "build": "vp pack",
+    "check": "vp check",
+    "fix": "vp check --fix",
+    "test": "vp test run"
+  },
+  "dependencies": {
+    "@kiffcollective/bouncer-core": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "7.0.2",
+    "vite-plus": "1.4.0"
+  }
+}
