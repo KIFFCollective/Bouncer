@@ -191,7 +191,8 @@ auth-server (template):
   Better Auth's own CSRF check, committed migrations.
 - Sign-up closed by default (invite only), enforced with a
   `databaseHooks.user.create.before` hook that covers every sign-up path. Configurable.
-  Tested.
+  Tested. An invited person signs up from the invitation link, whose opaque id proves
+  the address and marks the email verified. No email is sent in v1.
 - `client_credentials` disabled until an admin assigns scopes.
 - Secrets through `env.ts` and `void secret put`.
 

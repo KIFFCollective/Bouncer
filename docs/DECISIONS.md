@@ -41,3 +41,18 @@ section 4.
   `workers.dev`, deployed from their own folders with `pnpm run deploy`. The deploy
   writes the Cloudflare account ID and Worker name into each `void.lock.json`, which is
   committed per TECH_STACK.
+- 2026-11-08: Invite-only sign-up proves the address with the invitation link, not by
+  sending email. The administrator shares `/sign-up?invitation=<id>`; the user create
+  hook accepts the sign-up only if that id is a pending, unexpired invitation for the same
+  address, and then marks the email verified. Knowing that an address was invited is not
+  enough. Email verification through a provider comes later; the operator will set it up.
+- 2026-11-08: The bootstrap administrator is marked verified with no proof. Whoever signs
+  up first with `AUTH_BOOTSTRAP_EMAIL` becomes the administrator, so the operator signs up
+  right after the first deploy. A one-time setup secret would close this gap later.
+- 2026-11-08: Users from open sign-up stay unverified, so the account page does not list
+  invitations for them (Better Auth refuses it, TECH_STACK trap 15).
+- 2026-11-08: Checked in M1: Void's `defineAuth` accepts the organization and JWT plugins,
+  database rate limit storage and a per-request options function; `void db generate`
+  emits all their tables (including `invitation`, `jwks`, `rateLimit`) for D1. API key and
+  OAuth provider plugins are not yet checked. `scripts/smoke-m1.ts` passes against local
+  dev. Cross-subdomain cookies are configured but untested until the custom domain exists.

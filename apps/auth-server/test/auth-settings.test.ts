@@ -1,0 +1,150 @@
+import { describe, expect, it } from "vite-plus/test";
+import {
+  AuthSettingsError,
+  canCreateOrganization,
+  decideSignUp,
+  isPendingInvitation,
+  readAuthSettings,
+  trustedOriginsFor,
+  type AuthSettings,
+} from "../server/auth-settings.ts";
+
+const invite: AuthSettings = {
+  cookieDomain: "example.com",
+  bootstrapEmail: "owner@example.com",
+  signUpMode: "invite",
+};
+
+describe("readAuthSettings", () => {
+  it("defaults to invite mode with no cookie domain", () => {
+    expect(readAuthSettings({})).toEqual({
+      cookieDomain: null,
+      bootstrapEmail: null,
+      signUpMode: "invite",
+    });
+  });
+
+  it("normalizes values", () => {
+    expect(
+      readAuthSettings({
+        AUTH_COOKIE_DOMAIN: " Example.COM ",
+        AUTH_BOOTSTRAP_EMAIL: "Owner@Example.com",
+        AUTH_SIGNUP_MODE: "open",
+      }),
+    ).toEqual({
+      cookieDomain: "example.com",
+      bootstrapEmail: "owner@example.com",
+      signUpMode: "open",
+    });
+  });
+
+  it("rejects a cookie domain that is not a bare domain", () => {
+    for (const value of [
+      ".example.com",
+      "https://example.com",
+      "example.com/",
+      "localhost",
+      "a b.com",
+    ]) {
+      expect(() => readAuthSettings({ AUTH_COOKIE_DOMAIN: value })).toThrow(AuthSettingsError);
+    }
+  });
+
+  it("rejects an unknown sign-up mode", () => {
+    expect(() => readAuthSettings({ AUTH_SIGNUP_MODE: "closed" })).toThrow(AuthSettingsError);
+  });
+});
+
+describe("decideSignUp", () => {
+  const now = new Date("2026-11-08T12:00:00Z");
+  const invitation = {
+    email: "Invitee@example.com",
+    status: "pending",
+    expiresAt: "2026-11-09T00:00:00Z",
+  };
+  const refused = { allowed: false };
+  const verified = { allowed: true, emailVerified: true };
+
+  it("lets the bootstrap administrator in as verified, ignoring case", () => {
+    expect(decideSignUp(" OWNER@example.com", invite, null, now)).toEqual(verified);
+  });
+
+  it("accepts a valid invitation for the same address as verified", () => {
+    expect(decideSignUp("invitee@EXAMPLE.com", invite, invitation, now)).toEqual(verified);
+  });
+
+  it("refuses an invited address without the invitation link", () => {
+    expect(decideSignUp("invitee@example.com", invite, null, now)).toEqual(refused);
+  });
+
+  it("refuses an invitation used for a different address", () => {
+    expect(decideSignUp("someone@example.com", invite, invitation, now)).toEqual(refused);
+  });
+
+  it("refuses expired or already used invitations", () => {
+    const expired = { ...invitation, expiresAt: "2026-11-08T11:59:59Z" };
+    const accepted = { ...invitation, status: "accepted" };
+    expect(decideSignUp("invitee@example.com", invite, expired, now)).toEqual(refused);
+    expect(decideSignUp("invitee@example.com", invite, accepted, now)).toEqual(refused);
+  });
+
+  it("refuses everyone but invitees when no bootstrap email is set", () => {
+    expect(
+      decideSignUp("owner@example.com", { ...invite, bootstrapEmail: null }, null, now),
+    ).toEqual(refused);
+  });
+
+  it("lets anyone in unverified when sign-up is open", () => {
+    const open = { ...invite, signUpMode: "open" as const };
+    expect(decideSignUp("someone@example.com", open, null, now)).toEqual({
+      allowed: true,
+      emailVerified: false,
+    });
+    expect(decideSignUp("invitee@example.com", open, invitation, now)).toEqual(verified);
+  });
+});
+
+describe("canCreateOrganization", () => {
+  it("allows only the bootstrap administrator", () => {
+    expect(canCreateOrganization("Owner@example.com", invite)).toBe(true);
+    expect(canCreateOrganization("someone@example.com", invite)).toBe(false);
+    expect(canCreateOrganization("owner@example.com", { ...invite, bootstrapEmail: null })).toBe(
+      false,
+    );
+  });
+});
+
+describe("trustedOriginsFor", () => {
+  it("trusts only the request origin without a cookie domain", () => {
+    expect(trustedOriginsFor({ ...invite, cookieDomain: null }, "http://localhost:5180")).toEqual([
+      "http://localhost:5180",
+    ]);
+  });
+
+  it("trusts the cookie domain and its subdomains over https", () => {
+    expect(trustedOriginsFor(invite, "https://auth.example.com")).toEqual([
+      "https://auth.example.com",
+      "https://example.com",
+      "https://*.example.com",
+    ]);
+  });
+});
+
+describe("isPendingInvitation", () => {
+  const now = new Date("2026-11-07T12:00:00Z");
+
+  it("accepts a pending invitation that has not expired", () => {
+    expect(isPendingInvitation({ status: "pending", expiresAt: "2026-11-08T00:00:00Z" }, now)).toBe(
+      true,
+    );
+  });
+
+  it("rejects expired or used invitations", () => {
+    expect(isPendingInvitation({ status: "pending", expiresAt: "2026-11-07T11:59:59Z" }, now)).toBe(
+      false,
+    );
+    expect(
+      isPendingInvitation({ status: "accepted", expiresAt: "2026-11-08T00:00:00Z" }, now),
+    ).toBe(false);
+  });
+});

@@ -1,9 +1,5 @@
-import { defineHandler, type InferProps } from "void";
-import { API_KEY_HEADER, Claim } from "@kiffcollective/bouncer-core";
+import { defineHandler } from "void";
+import { getUser } from "void/auth";
 
-export type Props = InferProps<typeof loader>;
-
-// M0: proves the workspace import of `core` works in a deployed Worker.
-export const loader = defineHandler(() => {
-  return { apiKeyHeader: API_KEY_HEADER, claims: Object.values(Claim) };
-});
+// The auth server has no home page of its own: send people to their account or to login.
+export const loader = defineHandler((c) => c.redirect(getUser() === null ? "/login" : "/account"));

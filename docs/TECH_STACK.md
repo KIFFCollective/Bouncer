@@ -406,3 +406,11 @@ repo's `docs/SPEC.md`.
     `process.env.VOID_INSPECTOR_PORT ??= "<port>"` at the top of its `vite.config.ts`.
     That variable is undocumented in Void 1.4.0, so recheck on upgrades. Port 5173 is
     also a common default for other tools (for example a WSL relay), so pick other ports.
+14. **A failed Void page action answers 200, not 4xx.** A `ValidationError` re-renders the
+    page with status 200 and puts the field errors in the `__VOID_PAGE_DATA__` JSON
+    (`errors`), even for a JSON request. Smoke scripts must read the errors, not the
+    status (Void 1.4.0).
+15. **Better Auth invitations need a verified email.** `listUserInvitations` refuses any
+    session whose `emailVerified` is false (`EMAIL_VERIFICATION_REQUIRED_FOR_INVITATION`),
+    with no option to turn it off (Better Auth 1.7.18). Without email sending, nothing
+    marks users verified unless the server does it (DECISIONS 2026-11-08).

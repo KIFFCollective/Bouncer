@@ -1,0 +1,13 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1794113518835,
+      "tag": "20261108045158_flashy_chameleon",
+      "breakpoints": true
+    }
+  ]
+}

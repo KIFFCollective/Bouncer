@@ -10,15 +10,18 @@
     "preview": "vp preview",
     "check": "vp check",
     "fix": "vp check --fix",
-    "test": "vp test run --passWithNoTests",
+    "test": "vp test run",
+    "db:generate": "void db generate",
     "deploy": "void deploy",
     "postinstall": "void prepare"
   },
   "dependencies": {
     "@kiffcollective/bouncer-core": "workspace:*",
     "@void/svelte": "1.4.0",
+    "better-auth": "1.7.18",
     "svelte": "5.57.2",
-    "void": "1.4.0"
+    "void": "1.4.0",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "typescript": "7.0.2",
