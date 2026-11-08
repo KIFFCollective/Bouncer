@@ -9,9 +9,11 @@ Open work. **[Agent]** items a coding agent can do. **[Operator]** items need th
       Collective").
 - [x] **[Operator]** Approve `AGENTS.md`.
 - [x] **[Operator]** M0 deploy of both apps to `workers.dev`.
-- [ ] **[Operator]** Push the repo to GitHub so CI runs (branch `main` or `master`).
+- [x] **[Operator]** Push the repo to GitHub so CI runs (branch `main` or `master`).
 - [ ] **[Operator]** Provide a custom domain (or test subdomain) on Cloudflare before M1
       (D15).
+- [ ] **[Operator]** Later: remove the `AUTH_SETUP_TOKEN` secret from `auth-server`. The
+      bootstrap administrator exists, so it unlocks nothing.
 - [ ] **[Operator]** Later: choose an email provider (for example Cloudflare Email or
       Resend) so invitations and email verification can be sent (DECISIONS 2026-11-08).
 - [ ] **[Operator]** Later: add an npm automation token for `@kiffcollective` to CI

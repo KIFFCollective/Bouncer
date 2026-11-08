@@ -62,3 +62,8 @@ section 4.
   address alone grants organization powers. The token is typed into `/sign-up?setup`,
   never put in a URL, and compared in constant time on SHA-256 hashes. It is one-time
   because emails are unique; the account page tells the administrator to remove it.
+- 2026-11-08: M0 done. The repo is on GitHub (`KIFFCollective/Bouncer`) and CI is green
+  on `main` after the clean-checkout fix for `void prepare` (docs/ISSUES.md).
+- 2026-11-08: M1 code deployed to `workers.dev`. The bootstrap administrator signed up
+  with the setup token. The operator keeps `AUTH_SETUP_TOKEN` set for now; removing it is
+  a later cleanup item in `docs/TODO.md`.
