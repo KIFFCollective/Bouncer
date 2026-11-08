@@ -422,3 +422,7 @@ repo's `docs/SPEC.md`.
     `preview_urls` or `routes` unset, Void wants to copy them from the live version,
     cannot, and stops with "dashboard-managed routes or visibility" before uploading
     (Void 1.4.0). State all three under `cloudflare:` in `void.config.ts`.
+18. **Check CI changes from a fresh clone.** Ignored folders such as `.void/` hide
+    problems that only show up on a clean checkout (docs/ISSUES.md). Before pushing a
+    change to install or build, clone the repo to a temporary folder and run
+    `pnpm install --frozen-lockfile`, `pnpm check`, `pnpm test` and `pnpm build`.

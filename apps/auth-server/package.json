@@ -13,7 +13,7 @@
     "test": "vp test run",
     "db:generate": "void db generate",
     "deploy": "void deploy",
-    "postinstall": "void prepare"
+    "postinstall": "node scripts/ensure-void-tsconfig.mjs && void prepare"
   },
   "dependencies": {
     "@kiffcollective/bouncer-core": "workspace:*",
