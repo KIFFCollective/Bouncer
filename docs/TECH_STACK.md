@@ -417,3 +417,8 @@ repo's `docs/SPEC.md`.
 16. **Void dev reads only `.env`.** Variables from the shell's environment never reach the
     dev Worker, by design (Void 1.4.0, `src/shared/dotenv.ts`). To try other values
     locally, edit `.env` and restart `vp dev`.
+17. **`void secret put` can block the next deploy.** Each secret change creates a live
+    Worker version without Void's metadata. If `void.config.ts` leaves `workers_dev`,
+    `preview_urls` or `routes` unset, Void wants to copy them from the live version,
+    cannot, and stops with "dashboard-managed routes or visibility" before uploading
+    (Void 1.4.0). State all three under `cloudflare:` in `void.config.ts`.

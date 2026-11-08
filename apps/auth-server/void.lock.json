@@ -1,10 +1,25 @@
 {
   "version": 1,
-  "source": {},
+  "source": {
+    "workers_dev": true,
+    "preview_urls": true,
+    "routes": []
+  },
   "resolved": {
     "compatibility_date": "2026-02-24",
     "account_id": "2410c4a296b515d5b4d9084926ecc4f2",
-    "name": "auth-server"
+    "name": "auth-server",
+    "d1_databases": [
+      {
+        "binding": "DB",
+        "database_name": "auth-server-db",
+        "database_id": "adca8bce-07d0-468a-8e80-d5082425a31a",
+        "migrations_dir": "./db/migrations"
+      }
+    ],
+    "workers_dev": true,
+    "preview_urls": true,
+    "routes": []
   },
-  "text": "{\n  \"compatibility_date\": \"2026-02-24\",\n  \"account_id\": \"2410c4a296b515d5b4d9084926ecc4f2\",\n  \"name\": \"auth-server\"\n}\n"
+  "text": "{\n  \"compatibility_date\": \"2026-02-24\",\n  \"account_id\": \"2410c4a296b515d5b4d9084926ecc4f2\",\n  \"name\": \"auth-server\",\n  \"d1_databases\": [\n    {\n      \"binding\": \"DB\",\n      \"database_name\": \"auth-server-db\",\n      \"database_id\": \"adca8bce-07d0-468a-8e80-d5082425a31a\",\n      \"migrations_dir\": \"./db/migrations\"\n    }\n  ],\n  \"workers_dev\": true,\n  \"preview_urls\": true,\n  \"routes\": []\n}\n"
 }

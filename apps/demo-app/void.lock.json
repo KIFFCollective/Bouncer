@@ -1,10 +1,17 @@
 {
   "version": 1,
-  "source": {},
+  "source": {
+    "workers_dev": true,
+    "preview_urls": true,
+    "routes": []
+  },
   "resolved": {
     "compatibility_date": "2026-02-24",
     "account_id": "2410c4a296b515d5b4d9084926ecc4f2",
-    "name": "demo-app"
+    "name": "demo-app",
+    "workers_dev": true,
+    "preview_urls": true,
+    "routes": []
   },
-  "text": "{\n  \"compatibility_date\": \"2026-02-24\",\n  \"account_id\": \"2410c4a296b515d5b4d9084926ecc4f2\",\n  \"name\": \"demo-app\"\n}\n"
+  "text": "{\n  \"compatibility_date\": \"2026-02-24\",\n  \"account_id\": \"2410c4a296b515d5b4d9084926ecc4f2\",\n  \"name\": \"demo-app\",\n  \"workers_dev\": true,\n  \"preview_urls\": true,\n  \"routes\": []\n}\n"
 }
