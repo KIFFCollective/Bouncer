@@ -192,7 +192,8 @@ auth-server (template):
 - Sign-up closed by default (invite only), enforced with a
   `databaseHooks.user.create.before` hook that covers every sign-up path. Configurable.
   Tested. An invited person signs up from the invitation link, whose opaque id proves
-  the address and marks the email verified. No email is sent in v1.
+  the address and marks the email verified. No email is sent in v1. The bootstrap
+  administrator signs up once with a setup token (`AUTH_SETUP_TOKEN`) instead.
 - `client_credentials` disabled until an admin assigns scopes.
 - Secrets through `env.ts` and `void secret put`.
 

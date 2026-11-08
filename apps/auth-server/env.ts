@@ -5,8 +5,13 @@ import { defineEnv, email, oneOf, string } from "void/env";
 export default defineEnv({
   /** Parent domain for the shared session cookie, for example `kiff.website`. Leave unset locally. */
   AUTH_COOKIE_DOMAIN: string().optional(),
-  /** The first administrator. May always sign up and create organizations. */
+  /** The first administrator. Signs up with AUTH_SETUP_TOKEN, then may create organizations. */
   AUTH_BOOTSTRAP_EMAIL: email().optional(),
+  /**
+   * One-time secret for creating the bootstrap administrator, at least 32 characters
+   * (`openssl rand -base64 32`). Set it as a secret, sign up at /sign-up?setup, then remove it.
+   */
+  AUTH_SETUP_TOKEN: string().optional(),
   /** `invite` (default): only invited addresses may sign up. `open`: anyone may. */
   AUTH_SIGNUP_MODE: oneOf(["invite", "open"]).default("invite"),
 });

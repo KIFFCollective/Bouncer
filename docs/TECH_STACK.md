@@ -414,3 +414,6 @@ repo's `docs/SPEC.md`.
     session whose `emailVerified` is false (`EMAIL_VERIFICATION_REQUIRED_FOR_INVITATION`),
     with no option to turn it off (Better Auth 1.7.18). Without email sending, nothing
     marks users verified unless the server does it (DECISIONS 2026-11-08).
+16. **Void dev reads only `.env`.** Variables from the shell's environment never reach the
+    dev Worker, by design (Void 1.4.0, `src/shared/dotenv.ts`). To try other values
+    locally, edit `.env` and restart `vp dev`.

@@ -8,6 +8,8 @@ import {
   INVITATION_HEADER,
   type InvitationRecord,
   readAuthSettings,
+  SETUP_TOKEN_HEADER,
+  setupTokenMatches,
   trustedOriginsFor,
 } from "./auth-settings.ts";
 
@@ -58,7 +60,14 @@ export function buildAuthOptions(
               context === null || invitationId === ""
                 ? null
                 : await findInvitation(context.context.adapter, invitationId);
-            const decision = decideSignUp(user.email, settings, invitation, new Date());
+            const presentedToken = context?.headers?.get(SETUP_TOKEN_HEADER) ?? null;
+            const setupTokenValid = await setupTokenMatches(presentedToken, settings.setupToken);
+            const decision = decideSignUp(
+              user.email,
+              settings,
+              { invitation, setupTokenValid },
+              new Date(),
+            );
             if (!decision.allowed) {
               throw new APIError("FORBIDDEN", { message: SIGN_UP_REFUSED });
             }

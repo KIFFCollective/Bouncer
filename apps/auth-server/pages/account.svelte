@@ -2,7 +2,14 @@
   import { action, Form, useForm } from "@void/svelte";
   import type { Props } from "./account.server";
 
-  let { user, organizations, invitationsForMe, canCreateOrganization, signUpUrl }: Props = $props();
+  let {
+    user,
+    organizations,
+    invitationsForMe,
+    canCreateOrganization,
+    setupTokenStillSet,
+    signUpUrl,
+  }: Props = $props();
 
   const createForm = useForm(
     "/account?createOrganization",
@@ -38,6 +45,13 @@
   <h1>Your account</h1>
   <p>Signed in as <strong>{user.name}</strong> ({user.email}).</p>
   <button onclick={signOut}>Sign out</button>
+
+  {#if setupTokenStillSet}
+    <p role="alert">
+      Setup is complete. Remove the <code>AUTH_SETUP_TOKEN</code> secret from this server now; it
+      is no longer needed.
+    </p>
+  {/if}
 
   {#if invitationsForMe.length > 0}
     <section>

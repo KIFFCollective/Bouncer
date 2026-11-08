@@ -5,6 +5,7 @@ import {
   decideSignUp,
   isPendingInvitation,
   readAuthSettings,
+  setupTokenMatches,
   trustedOriginsFor,
   type AuthSettings,
 } from "../server/auth-settings.ts";
@@ -13,6 +14,7 @@ const invite: AuthSettings = {
   cookieDomain: "example.com",
   bootstrapEmail: "owner@example.com",
   signUpMode: "invite",
+  setupToken: "s".repeat(32),
 };
 
 describe("readAuthSettings", () => {
@@ -21,6 +23,7 @@ describe("readAuthSettings", () => {
       cookieDomain: null,
       bootstrapEmail: null,
       signUpMode: "invite",
+      setupToken: null,
     });
   });
 
@@ -35,7 +38,17 @@ describe("readAuthSettings", () => {
       cookieDomain: "example.com",
       bootstrapEmail: "owner@example.com",
       signUpMode: "open",
+      setupToken: null,
     });
+  });
+
+  it("rejects a short setup token without echoing it", () => {
+    expect(() => readAuthSettings({ AUTH_SETUP_TOKEN: "short-secret" })).toThrow(
+      /at least 32 characters$/,
+    );
+    expect(readAuthSettings({ AUTH_SETUP_TOKEN: ` ${"t".repeat(32)} ` }).setupToken).toBe(
+      "t".repeat(32),
+    );
   });
 
   it("rejects a cookie domain that is not a bare domain", () => {
@@ -62,45 +75,79 @@ describe("decideSignUp", () => {
     status: "pending",
     expiresAt: "2026-11-09T00:00:00Z",
   };
+  const none = { invitation: null, setupTokenValid: false };
+  const withToken = { invitation: null, setupTokenValid: true };
+  const withInvitation = { invitation, setupTokenValid: false };
   const refused = { allowed: false };
   const verified = { allowed: true, emailVerified: true };
+  const open = { ...invite, signUpMode: "open" as const };
 
-  it("lets the bootstrap administrator in as verified, ignoring case", () => {
-    expect(decideSignUp(" OWNER@example.com", invite, null, now)).toEqual(verified);
+  it("lets the bootstrap administrator in as verified with the setup token, ignoring case", () => {
+    expect(decideSignUp(" OWNER@example.com", invite, withToken, now)).toEqual(verified);
+  });
+
+  it("refuses the bootstrap address without the setup token, in every mode", () => {
+    expect(decideSignUp("owner@example.com", invite, none, now)).toEqual(refused);
+    expect(decideSignUp("owner@example.com", open, none, now)).toEqual(refused);
+    const ownerInvitation = { ...invitation, email: "owner@example.com" };
+    expect(
+      decideSignUp(
+        "owner@example.com",
+        open,
+        { ...withInvitation, invitation: ownerInvitation },
+        now,
+      ),
+    ).toEqual(refused);
+  });
+
+  it("gives the setup token no power over other addresses", () => {
+    expect(decideSignUp("someone@example.com", invite, withToken, now)).toEqual(refused);
   });
 
   it("accepts a valid invitation for the same address as verified", () => {
-    expect(decideSignUp("invitee@EXAMPLE.com", invite, invitation, now)).toEqual(verified);
+    expect(decideSignUp("invitee@EXAMPLE.com", invite, withInvitation, now)).toEqual(verified);
   });
 
   it("refuses an invited address without the invitation link", () => {
-    expect(decideSignUp("invitee@example.com", invite, null, now)).toEqual(refused);
+    expect(decideSignUp("invitee@example.com", invite, none, now)).toEqual(refused);
   });
 
   it("refuses an invitation used for a different address", () => {
-    expect(decideSignUp("someone@example.com", invite, invitation, now)).toEqual(refused);
+    expect(decideSignUp("someone@example.com", invite, withInvitation, now)).toEqual(refused);
   });
 
   it("refuses expired or already used invitations", () => {
-    const expired = { ...invitation, expiresAt: "2026-11-08T11:59:59Z" };
-    const accepted = { ...invitation, status: "accepted" };
+    const expired = {
+      invitation: { ...invitation, expiresAt: "2026-11-08T11:59:59Z" },
+      setupTokenValid: false,
+    };
+    const accepted = { invitation: { ...invitation, status: "accepted" }, setupTokenValid: false };
     expect(decideSignUp("invitee@example.com", invite, expired, now)).toEqual(refused);
     expect(decideSignUp("invitee@example.com", invite, accepted, now)).toEqual(refused);
   });
 
-  it("refuses everyone but invitees when no bootstrap email is set", () => {
-    expect(
-      decideSignUp("owner@example.com", { ...invite, bootstrapEmail: null }, null, now),
-    ).toEqual(refused);
-  });
-
-  it("lets anyone in unverified when sign-up is open", () => {
-    const open = { ...invite, signUpMode: "open" as const };
-    expect(decideSignUp("someone@example.com", open, null, now)).toEqual({
+  it("lets anyone else in unverified when sign-up is open", () => {
+    expect(decideSignUp("someone@example.com", open, none, now)).toEqual({
       allowed: true,
       emailVerified: false,
     });
-    expect(decideSignUp("invitee@example.com", open, invitation, now)).toEqual(verified);
+    expect(decideSignUp("invitee@example.com", open, withInvitation, now)).toEqual(verified);
+  });
+});
+
+describe("setupTokenMatches", () => {
+  const token = "x".repeat(40);
+
+  it("matches only the exact token", async () => {
+    expect(await setupTokenMatches(token, token)).toBe(true);
+    expect(await setupTokenMatches(`${token}y`, token)).toBe(false);
+    expect(await setupTokenMatches(token.slice(1), token)).toBe(false);
+  });
+
+  it("never matches when either side is missing", async () => {
+    expect(await setupTokenMatches(null, token)).toBe(false);
+    expect(await setupTokenMatches(token, null)).toBe(false);
+    expect(await setupTokenMatches(null, null)).toBe(false);
   });
 });
 

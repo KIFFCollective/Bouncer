@@ -22,6 +22,8 @@ export const loader = defineHandler(async (c) => {
   return {
     ...overview,
     canCreateOrganization: canCreateOrganization(user.email, settings),
+    // Setup is done once the administrator exists, so a token still set is a loose secret.
+    setupTokenStillSet: canCreateOrganization(user.email, settings) && settings.setupToken !== null,
     signUpUrl: new URL("/sign-up", c.req.url).href,
   };
 });

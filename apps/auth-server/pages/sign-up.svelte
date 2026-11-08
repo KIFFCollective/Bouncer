@@ -2,16 +2,24 @@
   import { Form, useForm } from "@void/svelte";
   import type { Props } from "./sign-up.server";
 
-  let { invitationId }: Props = $props();
+  let { invitationId, setup }: Props = $props();
 
   // The invitation id is fixed for this page, so reading the initial prop is intended.
   // svelte-ignore state_referenced_locally
-  const form = useForm("/sign-up", { name: "", email: "", password: "", invitationId });
+  const form = useForm("/sign-up", {
+    name: "",
+    email: "",
+    password: "",
+    invitationId,
+    setupToken: "",
+  });
 </script>
 
 <main>
   <h1>Create your account</h1>
-  {#if invitationId}
+  {#if setup}
+    <p>First-time setup. Use the administrator address and the setup token from the server.</p>
+  {:else if invitationId}
     <p>Use the email address your invitation was sent to.</p>
   {:else}
     <p>Sign-up is by invitation. Open the invitation link an administrator gave you.</p>
@@ -40,6 +48,19 @@
       />
     </label>
     {#if form.errors.password}<p role="alert">{form.errors.password}</p>{/if}
+    {#if setup}
+      <label>
+        Setup token
+        <input
+          type="password"
+          name="setupToken"
+          autocomplete="off"
+          required
+          bind:value={form.data.setupToken}
+        />
+      </label>
+      {#if form.errors.setupToken}<p role="alert">{form.errors.setupToken}</p>{/if}
+    {/if}
     <button disabled={form.pending}>Create account</button>
   </Form>
   <p>Already have an account? <a href="/login">Sign in</a>.</p>

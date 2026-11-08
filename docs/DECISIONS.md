@@ -56,3 +56,9 @@ section 4.
   emits all their tables (including `invitation`, `jwks`, `rateLimit`) for D1. API key and
   OAuth provider plugins are not yet checked. `scripts/smoke-m1.ts` passes against local
   dev. Cross-subdomain cookies are configured but untested until the custom domain exists.
+- 2026-11-08: The bootstrap administrator signs up with a one-time setup token
+  (`AUTH_SETUP_TOKEN`, at least 32 characters), replacing the "first to sign up wins" gap
+  above. The bootstrap address is refused without it in every sign-up mode, because that
+  address alone grants organization powers. The token is typed into `/sign-up?setup`,
+  never put in a URL, and compared in constant time on SHA-256 hashes. It is one-time
+  because emails are unique; the account page tells the administrator to remove it.

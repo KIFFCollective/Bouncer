@@ -2,7 +2,7 @@
 // function here, and turn the result into a redirect or props (TECH_STACK principle 6).
 
 import { isAPIError } from "better-auth/api";
-import { INVITATION_HEADER } from "../auth-settings.ts";
+import { INVITATION_HEADER, SETUP_TOKEN_HEADER } from "../auth-settings.ts";
 import type { BouncerAuth } from "../void-auth.ts";
 
 /** A failure the person can fix, with the form field it belongs to. */
@@ -64,13 +64,22 @@ export async function signIn(
 export async function signUp(
   auth: BouncerAuth,
   headers: Headers,
-  input: { name: string; email: string; password: string; invitationId: string | null },
+  input: {
+    name: string;
+    email: string;
+    password: string;
+    invitationId: string | null;
+    setupToken: string | null;
+  },
 ): Promise<AuthHeaders> {
-  // The sign-up hook in auth-options.ts reads the invitation id from this header.
+  // The sign-up hook in auth-options.ts reads the invitation id and setup token from
+  // these headers. Only the form's values count, not headers the browser sent.
   const requestHeaders = new Headers(headers);
   requestHeaders.delete(INVITATION_HEADER);
+  requestHeaders.delete(SETUP_TOKEN_HEADER);
   if (input.invitationId !== null) requestHeaders.set(INVITATION_HEADER, input.invitationId);
-  const { invitationId: _, ...body } = input;
+  if (input.setupToken !== null) requestHeaders.set(SETUP_TOKEN_HEADER, input.setupToken);
+  const { invitationId: _invitation, setupToken: _token, ...body } = input;
   const result = await withAccountErrors("email", null, () =>
     auth.api.signUpEmail({ body, headers: requestHeaders, returnHeaders: true }),
   );

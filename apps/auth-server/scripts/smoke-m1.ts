@@ -7,12 +7,15 @@
 //   BASE_URL            default http://localhost:5180
 //   BOOTSTRAP_EMAIL     must match the server's AUTH_BOOTSTRAP_EMAIL; default owner@example.com
 //   BOOTSTRAP_PASSWORD  default smoke-test-password
+//   SETUP_TOKEN         the server's AUTH_SETUP_TOKEN; needed only on the first run, when
+//                       the bootstrap administrator does not exist yet
 //
 // It creates real accounts and an organization, so point it only at local or test servers.
 
 const baseUrl = process.env.BASE_URL ?? "http://localhost:5180";
 const bootstrapEmail = process.env.BOOTSTRAP_EMAIL ?? "owner@example.com";
 const bootstrapPassword = process.env.BOOTSTRAP_PASSWORD ?? "smoke-test-password";
+const setupToken = process.env.SETUP_TOKEN;
 const runId = Date.now().toString(36);
 
 /** A browser stand-in: keeps cookies between requests. */
@@ -93,18 +96,26 @@ async function expectAccepted(response: Response, label: string): Promise<void> 
 }
 
 async function main(): Promise<void> {
-  // 1. The bootstrap administrator signs in, or signs up on the first run.
+  // 1. The bootstrap administrator signs in, or does first-time setup on the first run.
   const owner = new Client();
   let response = await owner.request("POST", "/login", {
     email: bootstrapEmail,
     password: bootstrapPassword,
   });
   if (response.status !== 303) {
+    const ownerSignUp = { name: "Owner", email: bootstrapEmail, password: bootstrapPassword };
+    response = await owner.request("POST", "/sign-up", ownerSignUp);
+    await expectRefused(response, "email", "bootstrap sign-up without the setup token is refused");
     response = await owner.request("POST", "/sign-up", {
-      name: "Owner",
-      email: bootstrapEmail,
-      password: bootstrapPassword,
+      ...ownerSignUp,
+      setupToken: "wrong-".repeat(8),
     });
+    await expectRefused(response, "email", "bootstrap sign-up with a wrong setup token is refused");
+    if (setupToken === undefined) {
+      check(false, "first-time setup", "set SETUP_TOKEN to the server's AUTH_SETUP_TOKEN");
+      return;
+    }
+    response = await owner.request("POST", "/sign-up", { ...ownerSignUp, setupToken });
   }
   expectStatus(response, 303, "bootstrap administrator signs in or up");
 
