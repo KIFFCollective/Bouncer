@@ -12,8 +12,14 @@ export type Permission = `${string}:${string}`;
 
 /** The one shape every app sees, whatever credential arrived. */
 export interface Principal {
-  /** User id, or client id for machine tokens. */
+  /** User id, or client id for machine tokens. The only field to key data on. */
   readonly id: string;
+  /**
+   * The user's display name, for showing only: it can change at any time. Null when no
+   * person is behind the credential (org-owned keys, machine tokens). Other details, such
+   * as email, are not shared; an app that needs them asks the auth server.
+   */
+  readonly name: string | null;
   readonly kind: PrincipalKind;
   readonly credentialKind: CredentialKind;
   /** Session, key, or client id, for audit logs. */

@@ -1,0 +1,69 @@
+import { describe, expect, it } from "vite-plus/test";
+import {
+  can,
+  isCatalogPermission,
+  isPermission,
+  type Principal,
+  permissionsForRoles,
+  rolePermissions,
+} from "../src/index.ts";
+
+function principal(permissions: Principal["permissions"]): Principal {
+  return {
+    id: "user-1",
+    name: "Ada",
+    kind: "user",
+    credentialKind: "session",
+    credentialId: "session-1",
+    ownerUserId: null,
+    orgId: "org-1",
+    roles: ["member"],
+    permissions,
+  };
+}
+
+describe("role map", () => {
+  it("only grants well-formed permissions from the catalog", () => {
+    for (const permissions of Object.values(rolePermissions)) {
+      for (const permission of permissions) {
+        expect(isPermission(permission)).toBe(true);
+        expect(isCatalogPermission(permission)).toBe(true);
+      }
+    }
+  });
+});
+
+describe("isCatalogPermission", () => {
+  it("knows resources and actions", () => {
+    expect(isCatalogPermission("demo:read")).toBe(true);
+    expect(isCatalogPermission("demo:delete")).toBe(false);
+    expect(isCatalogPermission("files:read")).toBe(false);
+    expect(isCatalogPermission("demo")).toBe(false);
+    // Inherited object keys are not resources.
+    expect(isCatalogPermission("constructor:read")).toBe(false);
+  });
+});
+
+describe("permissionsForRoles", () => {
+  it("unions, sorts and removes duplicates", () => {
+    expect(permissionsForRoles(["member", "admin"])).toEqual(["demo:read", "demo:write"]);
+    expect(permissionsForRoles(["member"])).toEqual(["demo:read"]);
+  });
+
+  it("ignores unknown roles", () => {
+    expect(permissionsForRoles([])).toEqual([]);
+    expect(permissionsForRoles(["superuser", "toString"])).toEqual([]);
+  });
+});
+
+describe("can", () => {
+  it("checks the principal's permissions", () => {
+    const member = principal(["demo:read"]);
+    expect(can(member, "demo", "read")).toBe(true);
+    expect(can(member, "demo", "write")).toBe(false);
+  });
+
+  it("denies a missing principal", () => {
+    expect(can(null, "demo", "read")).toBe(false);
+  });
+});

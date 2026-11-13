@@ -67,3 +67,46 @@ section 4.
 - 2026-11-08: M1 code deployed to `workers.dev`. The bootstrap administrator signed up
   with the setup token. The operator keeps `AUTH_SETUP_TOKEN` set for now; removing it is
   a later cleanup item in `docs/TODO.md`.
+- 2026-11-12: Custom domain is `kiff.website` (D15). `auth.kiff.website` and
+  `demo.kiff.website` are Cloudflare Custom Domains on the two Workers, added with
+  `void domain add`. Custom Domains, unlike routes, can be fetched by another Worker on the
+  same zone (Cloudflare docs, "Custom Domains", "Worker to Worker communication"), so the
+  kit reaches auth with plain `fetch` and needs no service binding yet.
+- 2026-11-12: `void domain add` updates `void.lock.json` but not `void.config.ts`, which
+  states `routes` explicitly (TECH_STACK trap 17). The domains are listed in both apps'
+  `void.config.ts` so the next deploy keeps them (docs/ISSUES.md).
+- 2026-11-12: Checked: Void page actions already reject cross-origin browser posts with
+  403, but allow requests with no `Origin` (Void 1.4.0 docs, "Authentication and origin
+  checks"; confirmed by `smoke-m2.ts`). The kit's Origin check is a second layer for page
+  actions and the only layer for routes.
+- 2026-11-12: Checked: Void route files accept plain Hono middleware before the handler
+  (Void 1.4.0 docs, `guide/server-routing.md`). `requirePermission` is typed by shape, so
+  `kit` still has no Hono dependency, not even an optional peer (narrower than D9).
+- 2026-11-12: Sessions become principals on the auth server, at `GET /api/principal`
+  (`PRINCIPAL_PATH` in `core`). The kit forwards only the session cookie, never the app's
+  other cookies. Auth owns the role to permission mapping, so apps never compute it (D4).
+- 2026-11-12: A session acts for the active organization, or for the user's only
+  organization when none is active. With several organizations and none active, the
+  principal has no roles. Users switch with Better Auth's `organization/set-active`.
+- 2026-11-12: The kit exposes `authenticate()` (principal or error code) beside `verify()`
+  (principal or null), so apps and middleware can tell 401, 403 and 503 apart. Results are
+  memoized per `Request` object, so middleware and handler share one auth call.
+- 2026-11-12: Until M3 and M4, an `x-api-key` or Bearer credential always fails with
+  `invalid_credential` and never falls through to the cookie (SPEC 9, rule 2).
+- 2026-11-12: The role map in `core` covers app permissions only (`demo:read`,
+  `demo:write`). Organization management still uses Better Auth's default organization
+  roles. Wiring `core`'s statements into the organization plugin's access control is left
+  for M3, when API key permissions need it (docs/TODO.md).
+- 2026-11-12: `demo-app` takes `zod` `4.6.7` for its page action validator, as SPEC 6
+  lists for both Void apps. Its auth server URL and own origin are required env values
+  (`BOUNCER_AUTH_URL`, `BOUNCER_APP_URL`), set with `void secret put`, with no defaults.
+- 2026-11-12: Checked locally on Windows: both apps run under `vp dev` and share the
+  session cookie on `localhost` (cookies ignore ports). `smoke-m1.ts` and `smoke-m2.ts`
+  pass. The CI `smoke` job runs both on each push; first CI run not yet seen.
+- 2026-11-12: The principal carries the user's display `name` (null for org-owned keys
+  and machine tokens), but no email or other personal details: apps that need more ask
+  the auth server. `id` stays the only key for app data. The kit reads a missing `name` as
+  null, so an older auth server does not break apps; a `name` of the wrong type still
+  fails the whole principal.
+- 2026-11-12: Operator confirmed on kiff.website: signing in on auth.kiff.website shows
+  the principal on demo.kiff.website, so the parent-domain cookie works.

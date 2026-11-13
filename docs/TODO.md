@@ -10,8 +10,15 @@ Open work. **[Agent]** items a coding agent can do. **[Operator]** items need th
 - [x] **[Operator]** Approve `AGENTS.md`.
 - [x] **[Operator]** M0 deploy of both apps to `workers.dev`.
 - [x] **[Operator]** Push the repo to GitHub so CI runs (branch `main` or `master`).
-- [ ] **[Operator]** Provide a custom domain (or test subdomain) on Cloudflare before M1
-      (D15).
+- [x] **[Operator]** Provide a custom domain (or test subdomain) on Cloudflare before M1
+      (D15). `kiff.website`.
+- [x] **[Operator]** Set the production values and deploy (the agent is not allowed to
+      write secrets or deploy):
+      `void secret put AUTH_COOKIE_DOMAIN=kiff.website` and `pnpm run deploy` in
+      `apps/auth-server`; `void secret put BOUNCER_AUTH_URL=https://auth.kiff.website`,
+      `void secret put BOUNCER_APP_URL=https://demo.kiff.website` and `pnpm run deploy` in
+      `apps/demo-app`. Then sign in on auth.kiff.website and open demo.kiff.website.
+- [ ] **[Operator]** Push to GitHub and check the new CI `smoke` job.
 - [ ] **[Operator]** Later: remove the `AUTH_SETUP_TOKEN` secret from `auth-server`. The
       bootstrap administrator exists, so it unlocks nothing.
 - [ ] **[Operator]** Later: choose an email provider (for example Cloudflare Email or
@@ -35,9 +42,12 @@ VERIFY items. Each one gets a `docs/DECISIONS.md` line when checked.
       provider plugins and `advanced.crossSubDomainCookies`.
 - [ ] **[Agent]** Void builds the Better Auth instance per request and uses Drizzle on D1
       (SPEC 11).
-- [ ] **[Agent]** Void route files accept plain Hono middleware (for
+- [x] **[Agent]** Void route files accept plain Hono middleware (for
       `requirePermission`).
-- [ ] **[Agent]** Void page actions already check `Origin`, or not (SPEC 11).
+- [x] **[Agent]** Void page actions already check `Origin`, or not (SPEC 11). They do,
+      for browser posts; requests with no `Origin` pass.
+- [ ] **[Agent]** M3: build the organization plugin's access control from `core`'s
+      catalog and role map (D3), so Better Auth and the kit share one definition.
 - [ ] **[Agent]** Better Auth access tokens and RFC 9068: `typ: at+jwt`, claim hooks for
       roles and the machine token marker.
 - [ ] **[Agent]** Whether org roles feed API key permissions automatically.
@@ -46,7 +56,9 @@ VERIFY items. Each one gets a `docs/DECISIONS.md` line when checked.
 - [ ] **[Agent]** Whether the OAuth provider fetches its own URL, needing
       `global_fetch_strictly_public`.
 - [ ] **[Agent]** Both apps start under `vp dev` in CI and share cookies on `localhost`
-      (D11). Locally on Windows both start side by side.
+      (D11). Verified locally on Windows; tick after the first green CI `smoke` run.
+- [ ] **[Agent]** File the two Void issues in `docs/ISSUES.md` upstream, with the
+      operator's go-ahead.
 - [ ] **[Agent]** Read the Worker service binding docs for the kit's custom fetcher.
 - [ ] **[Agent]** Evaluate the community audit log plugin for Better Auth.
 - [ ] **[Agent]** Evaluate npm provenance for releases from CI.

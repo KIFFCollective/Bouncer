@@ -12,3 +12,15 @@ export const Claim = {
   /** Set by the auth server on client credentials tokens. Trusted only after verification. */
   machine: "bouncer_machine",
 } as const;
+
+/**
+ * Better Auth's session cookie name with the auth server's default prefix. Over HTTPS the
+ * browser holds it as `__Secure-better-auth.session_token`.
+ */
+export const SESSION_COOKIE = "better-auth.session_token";
+
+/**
+ * Auth server route that turns a session cookie into a `Principal` (SPEC 9). It sits
+ * outside `/api/auth`, which belongs to Better Auth.
+ */
+export const PRINCIPAL_PATH = "/api/principal";

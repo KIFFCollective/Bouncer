@@ -7,11 +7,12 @@ export default defineConfig({
   },
   // Traffic settings, stated so every deploy can republish them. Without them Void copies
   // the live values from the last Void deploy, and refuses when the live version came from
-  // elsewhere, such as `void secret put` (TECH_STACK trap 17). These match what M0 deployed.
-  // Routes get the custom domain in M1 (D15).
+  // elsewhere, such as `void secret put` (TECH_STACK trap 17). `void domain add` updates
+  // void.lock.json but not this file, so every custom domain must be listed here too, or the
+  // next deploy removes it (docs/ISSUES.md). The custom domain is from D15.
   cloudflare: {
     workers_dev: true,
     preview_urls: true,
-    routes: [],
+    routes: [{ pattern: "auth.kiff.website", custom_domain: true }],
   },
 });

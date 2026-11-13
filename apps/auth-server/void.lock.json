@@ -3,9 +3,22 @@
   "source": {
     "workers_dev": true,
     "preview_urls": true,
-    "routes": []
+    "routes": [
+      {
+        "pattern": "auth.kiff.website",
+        "custom_domain": true
+      }
+    ]
   },
   "resolved": {
+    "workers_dev": true,
+    "preview_urls": true,
+    "routes": [
+      {
+        "pattern": "auth.kiff.website",
+        "custom_domain": true
+      }
+    ],
     "compatibility_date": "2026-02-24",
     "account_id": "2410c4a296b515d5b4d9084926ecc4f2",
     "name": "auth-server",
@@ -16,10 +29,7 @@
         "database_id": "adca8bce-07d0-468a-8e80-d5082425a31a",
         "migrations_dir": "./db/migrations"
       }
-    ],
-    "workers_dev": true,
-    "preview_urls": true,
-    "routes": []
+    ]
   },
-  "text": "{\n  \"compatibility_date\": \"2026-02-24\",\n  \"account_id\": \"2410c4a296b515d5b4d9084926ecc4f2\",\n  \"name\": \"auth-server\",\n  \"d1_databases\": [\n    {\n      \"binding\": \"DB\",\n      \"database_name\": \"auth-server-db\",\n      \"database_id\": \"adca8bce-07d0-468a-8e80-d5082425a31a\",\n      \"migrations_dir\": \"./db/migrations\"\n    }\n  ],\n  \"workers_dev\": true,\n  \"preview_urls\": true,\n  \"routes\": []\n}\n"
+  "text": "// void:published-traffic:v1:eyJ3b3JrZXJzX2RldiI6dHJ1ZSwicHJldmlld191cmxzIjp0cnVlLCJyb3V0ZXMiOlt7InBhdHRlcm4iOiJhdXRoLmtpZmYud2Vic2l0ZSIsImN1c3RvbV9kb21haW4iOnRydWV9XX0\n{\n  \"workers_dev\": true,\n  \"preview_urls\": true,\n  \"routes\": [\n    {\n      \"pattern\": \"auth.kiff.website\",\n      \"custom_domain\": true\n    }\n  ],\n  \"compatibility_date\": \"2026-02-24\",\n  \"account_id\": \"2410c4a296b515d5b4d9084926ecc4f2\",\n  \"name\": \"auth-server\",\n  \"d1_databases\": [\n    {\n      \"binding\": \"DB\",\n      \"database_name\": \"auth-server-db\",\n      \"database_id\": \"adca8bce-07d0-468a-8e80-d5082425a31a\",\n      \"migrations_dir\": \"./db/migrations\"\n    }\n  ]\n}\n"
 }

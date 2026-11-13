@@ -1,6 +1,7 @@
 # Bouncer Spec
 
-Status: v0.4, 2026-11-07. Decisions confirmed; M0 deployed.
+Status: v0.5, 2026-11-12. Decisions confirmed; M0 done; M1 and M2 code done (see
+`docs/roadmap/v1.md`).
 
 ## 1. Purpose
 
@@ -172,10 +173,11 @@ kit:
   CSRF check (default: none besides the request's own origin), optional JWKS URL,
   optional custom fetcher (so a service binding can replace the public network).
 - `verify(request)`: returns a `Principal` or null. Takes a plain Fetch API `Request`,
-  so it works in Void page loaders and actions as well as routes.
+  so it works in Void page loaders and actions as well as routes. `authenticate(request)`
+  returns the principal or the error code, so callers can tell 401, 403 and 503 apart.
 - `can(principal, resource, action)`: boolean.
-- `requirePermission(resource, action)`: Hono middleware for Void `routes/`. VERIFY that
-  Void route files accept plain Hono middleware.
+- `requirePermission(resource, action)`: Hono middleware for Void `routes/`, typed by
+  shape so `kit` does not import Hono. Void route files accept it (checked 2026-11-12).
 - Do not import Better Auth. Use `jose` plus `fetch`, subject to the bundle check in 16.
 
 auth-server (template):
@@ -207,7 +209,7 @@ demo-app:
 
 | Credential   | Carried in              | Minted by    | Verified by                        | Principal kind     |
 | ------------ | ----------------------- | ------------ | ---------------------------------- | ------------------ |
-| Session      | Cookie                  | Login        | Call to auth's session endpoint    | `user`             |
+| Session      | Cookie                  | Login        | Call to auth's `/api/principal`    | `user`             |
 | API key      | `x-api-key`             | Account page | Call to auth's key verify endpoint | `apiKey`           |
 | Access token | `Authorization: Bearer` | OAuth flow   | JWKS signature plus claim checks   | `user` or `client` |
 
@@ -234,12 +236,17 @@ Rules for `verify()`:
 | Field          | Meaning                                                 |
 | -------------- | ------------------------------------------------------- |
 | `id`           | Who is acting: user id, or client id for machine tokens |
+| `name`         | User's display name, or null when no person is behind it |
 | `kind`         | `user`, `apiKey`, or `client`                           |
 | `ownerUserId`  | Owning user for user-owned keys                         |
 | `orgId`        | Organization, if any                                    |
 | `roles`        | Role names from membership                              |
 | `permissions`  | Effective permissions, already intersected (see below)  |
 | `credentialId` | Session, key, or client id, for audit                   |
+
+`id` is the only field apps key data on. `name` is for display and can change. No other
+personal details (such as email) are in the principal; an app that needs them asks the
+auth server. Bearer tokens carry the name as the OIDC `name` claim (M4).
 
 Effective permissions:
 
@@ -271,8 +278,8 @@ so a logged-out user cannot pass.
   `c.get("__voidAuth")` (void#661).
 - Domains (D15): M0 runs on `workers.dev`. From M1, both apps run on subdomains of the
   operator's custom domain, and the cookie domain is that domain.
-- VERIFY whether Void page actions already check `Origin`. If they do, the kit check is
-  a second layer, not a replacement.
+- Void page actions already reject cross-origin browser posts (checked 2026-11-12), so
+  the kit check is a second layer there and the only layer on routes.
 - Secrets and signing keys stay in `auth-server` only.
 - The kit's custom fetcher lets apps call auth over a Worker service binding. Evaluate.
 - Rate limits: Better Auth defaults, with `rateLimit: { storage: "database" }`. Void
@@ -344,4 +351,3 @@ Open work is tracked in `docs/TODO.md`. The unverified claims are:
 - Worker service bindings for auth calls: docs not read.
 - (Settled in M0: install, dev, check, test, build and deploy all work in the pnpm
   workspace. See TECH_STACK 8.5.)
-- Whether Void page actions already check `Origin` (section 11).

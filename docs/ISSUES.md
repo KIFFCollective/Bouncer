@@ -29,3 +29,14 @@ workaround, and when to remove it.
 - Remove when: `void prepare` writes the tsconfig before loading `auth.ts`. Test with a
   fresh clone on every Void upgrade.
 - Upstream issue: not filed yet.
+
+## `void domain add` does not update `void.config.ts`
+
+- Breaks: deploys. The command adds the Custom Domain on Cloudflare and records it in
+  `void.lock.json`, but leaves an explicit `routes: []` in `void.config.ts` unchanged. The
+  next `void deploy` publishes the config's routes and would drop the domain. Its docs say
+  it adds the route to the config. Seen in Void 1.4.0.
+- Workaround: list each custom domain under `cloudflare.routes` in `void.config.ts`
+  (`{ pattern: "auth.kiff.website", custom_domain: true }`).
+- Remove when: `void domain add` edits `void.config.ts`. Recheck on every Void upgrade.
+- Upstream issue: not filed yet.

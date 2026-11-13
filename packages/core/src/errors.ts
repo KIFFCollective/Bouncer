@@ -3,6 +3,8 @@
  * can log and compare them. Never put credential values in an error.
  */
 export const ErrorCode = {
+  /** No credential was presented. */
+  Unauthenticated: "unauthenticated",
   /** A credential was present but is malformed, unknown, revoked or expired. */
   InvalidCredential: "invalid_credential",
   /** A Bearer token was issued for a different app. */

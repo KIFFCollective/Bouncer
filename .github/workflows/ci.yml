@@ -29,4 +29,45 @@ jobs:
       - run: pnpm test
       - run: pnpm build
 
-      # M2 adds a job that starts both apps and runs the smoke scripts (SPEC D11).
+  # The examples are the integration tests (SPEC D11): start both apps locally and run the
+  # smoke scripts against them. Nothing here calls a real third-party service.
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: pnpm/action-setup@v6.1.0
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      # Void dev reads only `.env` (TECH_STACK trap 16). The setup token is a throwaway
+      # made for this run; the local database starts empty every time.
+      - name: Write local settings
+        run: |
+          token="$(openssl rand -hex 32)"
+          echo "::add-mask::$token"
+          echo "SETUP_TOKEN=$token" >> "$GITHUB_ENV"
+          {
+            echo "AUTH_BOOTSTRAP_EMAIL=owner@example.com"
+            echo "AUTH_SETUP_TOKEN=$token"
+          } > apps/auth-server/.env
+          {
+            echo "BOUNCER_AUTH_URL=http://localhost:5180"
+            echo "BOUNCER_APP_URL=http://localhost:5181"
+          } > apps/demo-app/.env
+
+      - name: Start both apps
+        run: |
+          pnpm --filter auth-server dev > "$RUNNER_TEMP/auth-server.log" 2>&1 &
+          pnpm --filter demo-app dev > "$RUNNER_TEMP/demo-app.log" 2>&1 &
+          timeout 240 bash -c 'until curl -sf http://localhost:5180/api/health && curl -sf http://localhost:5181/api/health; do sleep 2; done'
+
+      # M1 first: it creates the bootstrap administrator with the setup token.
+      - run: node apps/auth-server/scripts/smoke-m1.ts
+      - run: node apps/demo-app/scripts/smoke-m2.ts
+
+      - name: Dev server logs
+        if: failure()
+        run: tail -n 200 "$RUNNER_TEMP/auth-server.log" "$RUNNER_TEMP/demo-app.log"
