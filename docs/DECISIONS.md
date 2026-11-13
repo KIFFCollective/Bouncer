@@ -110,3 +110,10 @@ section 4.
   fails the whole principal.
 - 2026-11-12: Operator confirmed on kiff.website: signing in on auth.kiff.website shows
   the principal on demo.kiff.website, so the parent-domain cookie works.
+- 2026-11-12: M2 done. The CI `smoke` job is green: both apps start under `vp dev` on
+  Linux and share the session cookie on `localhost` (D11). The operator redeployed both
+  apps and the display name shows on demo.kiff.website.
+- 2026-11-12: D16. API keys move from `x-api-key` to `Authorization: Bearer`, telling
+  them apart from access tokens by the `bnc_` prefix. Asked for by the operator: `Bearer`
+  is the standard scheme and `x-api-key` is only a convention. Docs changed now; the kit
+  still has the old `x-api-key` branch (it fails closed) until M3 replaces it.

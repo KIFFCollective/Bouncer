@@ -1,7 +1,6 @@
 # Bouncer Spec
 
-Status: v0.5, 2026-11-12. Decisions confirmed; M0 done; M1 and M2 code done (see
-`docs/roadmap/v1.md`).
+Status: v0.6, 2026-11-12. Decisions confirmed; M0 to M2 done (see `docs/roadmap/v1.md`).
 
 ## 1. Purpose
 
@@ -85,13 +84,14 @@ All decisions below were confirmed by the operator on 2026-11-07. Each has a lin
 | D13 | The whole repo is MIT licensed                                                                           | `core` and `kit` are bundled into every consuming app, so a copyleft license would bind those apps. Matches Better Auth, Hono and `jose` | None expected                                                                                                                                                         |
 | D14 | CSRF protection for cookie-authenticated writes is an Origin check inside `kit.verify()`                 | `SameSite` does not help, because every `*.company.com` subdomain is the same site. No tokens to render, so apps stay auth-free | Relies on browsers sending `Origin` or `Sec-Fetch-Site`. All current browsers do. Revisit if a supported client does not                                               |
 | D15 | M0 deploys to `workers.dev`. A custom domain is in place before M1                                       | M0 has no cookies, so it needs no domain. Shared cookies cannot use `workers.dev` (it is on the Public Suffix List)    | M1 is blocked until the operator provides the domain                                                                                                                  |
+| D16 | API keys are sent as `Authorization: Bearer <key>`, like access tokens. Keys start with `bnc_`            | `Bearer` is the standard scheme (RFC 6750); `x-api-key` is only a convention. One header for every explicit credential | The prefix is part of the contract: changing it breaks issued keys. A request cannot carry a key and an access token at once. Confirmed by the operator 2026-11-12     |
 
 ## 5. Architecture
 
 ```
  browser (session cookie) ----+
- script or CLI (x-api-key) ---+--> appN.company.com --verify()--> auth.company.com
- external client (Bearer) ----+          |                       (Void + Better Auth + D1)
+ script or CLI (Bearer key) --+--> appN.company.com --verify()--> auth.company.com
+ external client (Bearer JWT) +          |                       (Void + Better Auth + D1)
                                          v
                        can(principal, resource, action)
 ```
@@ -210,16 +210,18 @@ demo-app:
 | Credential   | Carried in              | Minted by    | Verified by                        | Principal kind     |
 | ------------ | ----------------------- | ------------ | ---------------------------------- | ------------------ |
 | Session      | Cookie                  | Login        | Call to auth's `/api/principal`    | `user`             |
-| API key      | `x-api-key`             | Account page | Call to auth's key verify endpoint | `apiKey`           |
+| API key      | `Authorization: Bearer` | Account page | Call to auth's key verify endpoint | `apiKey`           |
 | Access token | `Authorization: Bearer` | OAuth flow   | JWKS signature plus claim checks   | `user` or `client` |
 
 Rules for `verify()`:
 
-1. Explicit credentials beat ambient cookies. Order: Bearer, then `x-api-key`, then
-   session cookie.
+1. Explicit credentials beat ambient cookies. Order: `Authorization: Bearer`, then
+   session cookie. A Bearer value that starts with `bnc_` is an API key; anything else is
+   an access token (D16). JWTs always start with `eyJ`, so the two cannot be confused.
+   The `x-api-key` header is not read.
 2. First credential present wins. If it fails, fail closed. Never fall through to the
    next.
-3. Bearer tokens must pass signature, `iss`, `aud` (this app), `exp`, and the `at+jwt`
+3. Access tokens must pass signature, `iss`, `aud` (this app), `exp`, and the `at+jwt`
    type check. Reject anything that looks like a session JWT.
 4. The provider adds a custom claim marking machine tokens, because a machine token's
    `sub` can be the client id. The kit trusts that claim only from a verified token.
@@ -289,7 +291,8 @@ so a logged-out user cannot pass.
 ## 12. Security requirements
 
 - `iss` and `aud` are always checked explicitly. No defaults that accept.
-- API keys hashed at rest, prefix stored for display, full key shown once.
+- API keys hashed at rest, the first few characters stored for display, full key shown
+  once. Every key starts with `bnc_` (D16).
 - Keys and tokens never logged. Redact headers in errors.
 - CSRF: Origin check in `kit` for apps (section 9, rule 5), Better Auth's `trustedOrigins` on the
   auth server.

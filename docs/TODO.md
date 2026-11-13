@@ -18,7 +18,7 @@ Open work. **[Agent]** items a coding agent can do. **[Operator]** items need th
       `apps/auth-server`; `void secret put BOUNCER_AUTH_URL=https://auth.kiff.website`,
       `void secret put BOUNCER_APP_URL=https://demo.kiff.website` and `pnpm run deploy` in
       `apps/demo-app`. Then sign in on auth.kiff.website and open demo.kiff.website.
-- [ ] **[Operator]** Push to GitHub and check the new CI `smoke` job.
+- [x] **[Operator]** Push to GitHub and check the new CI `smoke` job.
 - [ ] **[Operator]** Later: remove the `AUTH_SETUP_TOKEN` secret from `auth-server`. The
       bootstrap administrator exists, so it unlocks nothing.
 - [ ] **[Operator]** Later: choose an email provider (for example Cloudflare Email or
@@ -51,12 +51,15 @@ VERIFY items. Each one gets a `docs/DECISIONS.md` line when checked.
 - [ ] **[Agent]** Better Auth access tokens and RFC 9068: `typ: at+jwt`, claim hooks for
       roles and the machine token marker.
 - [ ] **[Agent]** Whether org roles feed API key permissions automatically.
+- [ ] **[Agent]** Better Auth's API key plugin can issue keys with the `bnc_` prefix
+      (D16), and how its own endpoints read keys (header name), since the kit sends them
+      as Bearer.
 - [ ] **[Agent]** Better Auth's access control statements object is light enough for
       Worker bundles, or `core` must stay independent of it.
 - [ ] **[Agent]** Whether the OAuth provider fetches its own URL, needing
       `global_fetch_strictly_public`.
-- [ ] **[Agent]** Both apps start under `vp dev` in CI and share cookies on `localhost`
-      (D11). Verified locally on Windows; tick after the first green CI `smoke` run.
+- [x] **[Agent]** Both apps start under `vp dev` in CI and share cookies on `localhost`
+      (D11). Verified on Windows and in CI (Linux).
 - [ ] **[Agent]** File the two Void issues in `docs/ISSUES.md` upstream, with the
       operator's go-ahead.
 - [ ] **[Agent]** Read the Worker service binding docs for the kit's custom fetcher.
