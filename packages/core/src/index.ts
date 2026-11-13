@@ -2,16 +2,20 @@ export type { CredentialKind, Permission, Principal, PrincipalKind } from "./pri
 export { isPermission, parsePermission } from "./permission.ts";
 export {
   can,
+  fromStatements,
+  intersectPermissions,
   isCatalogPermission,
   permissionCatalog,
   permissionsForRoles,
   type Resource,
   rolePermissions,
+  type Statements,
+  toStatements,
 } from "./roles.ts";
 export { ErrorCode } from "./errors.ts";
 export {
   ACCESS_TOKEN_TYPE,
-  API_KEY_HEADER,
+  API_KEY_PREFIX,
   Claim,
   PRINCIPAL_PATH,
   SESSION_COOKIE,

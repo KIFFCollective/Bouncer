@@ -1,6 +1,7 @@
 # Bouncer Spec
 
-Status: v0.6, 2026-11-12. Decisions confirmed; M0 to M2 done (see `docs/roadmap/v1.md`).
+Status: v0.7, 2026-11-13. Decisions confirmed; M0 to M2 done, M3 code done (see
+`docs/roadmap/v1.md`).
 
 ## 1. Purpose
 
@@ -102,8 +103,9 @@ are validated by calling auth.
 
 ## 6. Stack per workspace
 
-Versions are the ones pinned in `docs/TECH_STACK.md` section 3. Every dependency is
-pinned exactly.
+Versions are the ones listed in `docs/TECH_STACK.md` section 3. The lockfile fixes exact
+versions; `package.json` may use ranges, except Better Auth and its plugins, which share
+one exact version (TECH_STACK 8.1).
 
 | Concern         | `core`, `kit` (libraries)                                   | `auth-server`, `demo-app` (Void apps)                         |
 | --------------- | ----------------------------------------------------------- | ------------------------------------------------------------- |
@@ -210,7 +212,7 @@ demo-app:
 | Credential   | Carried in              | Minted by    | Verified by                        | Principal kind     |
 | ------------ | ----------------------- | ------------ | ---------------------------------- | ------------------ |
 | Session      | Cookie                  | Login        | Call to auth's `/api/principal`    | `user`             |
-| API key      | `Authorization: Bearer` | Account page | Call to auth's key verify endpoint | `apiKey`           |
+| API key      | `Authorization: Bearer` | Keys page    | Call to auth's `/api/principal`    | `apiKey`           |
 | Access token | `Authorization: Bearer` | OAuth flow   | JWKS signature plus claim checks   | `user` or `client` |
 
 Rules for `verify()`:
@@ -255,7 +257,12 @@ Effective permissions:
 - Session: permissions derived from the user's roles.
 - User-owned API key: key permissions intersected with the owner's current role
   permissions, so demoting a user narrows their keys.
-- Org-owned API key: key permissions only.
+- Org-owned API key: key permissions only. Its `id` and `credentialId` are the key id;
+  `ownerUserId` and `name` are null.
+
+A user-owned key acts in one organization, chosen when it is created. A key may only be
+given permissions its creator holds in that organization. Organization keys are created
+and revoked by the organization's owners and admins.
 - OAuth user token: scopes intersected with the user's role permissions.
 - Machine token: scopes assigned by an admin.
 
@@ -350,7 +357,6 @@ Open work is tracked in `docs/TODO.md`. The unverified claims are:
   plugins plus cross-subdomain cookie settings without fighting Void's defaults.
 - Whether Better Auth access tokens follow RFC 9068 fully, and exactly which custom
   claim hooks exist.
-- Whether org roles feed API key default permissions automatically, or must be wired.
 - Worker service bindings for auth calls: docs not read.
 - (Settled in M0: install, dev, check, test, build and deploy all work in the pnpm
   workspace. See TECH_STACK 8.5.)

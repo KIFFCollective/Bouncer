@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
   can,
+  fromStatements,
+  intersectPermissions,
   isCatalogPermission,
   isPermission,
   type Principal,
   permissionsForRoles,
   rolePermissions,
+  toStatements,
 } from "../src/index.ts";
 
 function principal(permissions: Principal["permissions"]): Principal {
@@ -65,5 +68,29 @@ describe("can", () => {
 
   it("denies a missing principal", () => {
     expect(can(null, "demo", "read")).toBe(false);
+  });
+});
+
+describe("statements", () => {
+  it("round-trips through Better Auth's shape", () => {
+    expect(toStatements(["demo:read", "demo:write"])).toEqual({ demo: ["read", "write"] });
+    expect(fromStatements({ demo: ["write", "read", "read"] })).toEqual([
+      "demo:read",
+      "demo:write",
+    ]);
+  });
+
+  it("drops anything outside the catalog or malformed", () => {
+    expect(fromStatements({ demo: ["read", "delete", 7], files: ["read"] })).toEqual(["demo:read"]);
+    expect(fromStatements(null)).toEqual([]);
+    expect(fromStatements("demo:read")).toEqual([]);
+    expect(fromStatements({ demo: "read" })).toEqual([]);
+  });
+});
+
+describe("intersectPermissions", () => {
+  it("keeps only shared permissions", () => {
+    expect(intersectPermissions(["demo:read", "demo:write"], ["demo:read"])).toEqual(["demo:read"]);
+    expect(intersectPermissions(["demo:write"], [])).toEqual([]);
   });
 });

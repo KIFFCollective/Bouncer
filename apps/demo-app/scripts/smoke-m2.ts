@@ -248,7 +248,9 @@ async function main(): Promise<void> {
   // 7. Explicit credentials win and do not fall through to the cookie.
   response = await owner.app("GET", "/api/whoami", { headers: { authorization: "Bearer junk" } });
   await expectError(response, 401, "invalid_credential", "a bad Bearer token beats the cookie");
-  response = await owner.app("GET", "/api/whoami", { headers: { "x-api-key": "junk" } });
+  response = await owner.app("GET", "/api/whoami", {
+    headers: { authorization: "Bearer bnc_junk" },
+  });
   await expectError(response, 401, "invalid_credential", "a bad API key beats the cookie");
 
   // 8. A member can read but not write.

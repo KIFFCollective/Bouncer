@@ -67,6 +67,7 @@ jobs:
       # M1 first: it creates the bootstrap administrator with the setup token.
       - run: node apps/auth-server/scripts/smoke-m1.ts
       - run: node apps/demo-app/scripts/smoke-m2.ts
+      - run: node apps/demo-app/scripts/smoke-m3.ts
 
       - name: Dev server logs
         if: failure()

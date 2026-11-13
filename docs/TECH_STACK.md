@@ -2,7 +2,7 @@
 
 A reusable description of KIFF's standard Full Stack Cloudflare setup.
 
-Last checked: 2026-11-05, against the versions pinned in section 3. Modules 8.5 and
+Last checked: 2026-11-05, against the versions listed in section 3. Modules 8.5 and
 8.6 and traps 9.10 to 9.13 were checked on 2026-11-07 in the Bouncer repo, with pnpm
 `12.16.1`.
 
@@ -23,7 +23,9 @@ Last checked: 2026-11-05, against the versions pinned in section 3. Modules 8.5 
 
 1. Simple and readable beats clever and fast. Pick the version a newcomer understands.
 2. Lego blocks: prefer what Void and Cloudflare already provide over custom code.
-3. Boring dependencies. Ask before adding any. Pin exact versions.
+3. Boring dependencies. Ask before adding any. Commit the lockfile, which fixes the
+   exact versions; `package.json` may use ranges, because these libraries move quickly.
+   Keep Better Auth and its plugins on one exact version (8.1).
 4. When simplicity and correctness conflict, flag the tradeoff in a comment and in the
    reply. Never silently pick either side.
 5. No lock-free tricks. Concurrency control is plain database status transitions
@@ -36,7 +38,7 @@ Last checked: 2026-11-05, against the versions pinned in section 3. Modules 8.5 
 
 ## 3. Core stack
 
-| Concern         | Choice                                                       | Pinned at      | Notes                                                                                      |
+| Concern         | Choice                                                       | Checked at     | Notes                                                                                      |
 | --------------- | ------------------------------------------------------------ | -------------- | ------------------------------------------------------------------------------------------ |
 | Runtime         | Cloudflare Workers                                           | n/a            | Deployed to the owner's own Cloudflare account                                             |
 | App framework   | Void, native app mode (not framework mode)                   | `1.4.0`        | https://void.cloud/guide/ . Version-matched docs in `node_modules/void/docs/`              |

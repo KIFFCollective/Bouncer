@@ -1,4 +1,4 @@
-import { API_KEY_HEADER, SESSION_COOKIE } from "@kiffcollective/bouncer-core";
+import { API_KEY_PREFIX, SESSION_COOKIE } from "@kiffcollective/bouncer-core";
 
 /** The credential `verify()` acts on. Values are secrets: never log them. */
 export type Credential =
@@ -10,23 +10,26 @@ export type Credential =
 const SESSION_COOKIE_NAMES = new Set([SESSION_COOKIE, `__Secure-${SESSION_COOKIE}`]);
 
 /**
- * Picks the first credential present, in the order Bearer, API key, session cookie
- * (SPEC 9, rules 1 and 2). An explicit credential beats an ambient cookie, and the caller
- * must not fall through to the next one when the chosen one fails.
+ * Picks the credential, in the order `Authorization: Bearer`, then session cookie (SPEC 9,
+ * rules 1 and 2). An explicit credential beats an ambient cookie, and the caller must not
+ * fall through to the cookie when the Bearer value fails. A Bearer value starting with
+ * `bnc_` is an API key; anything else is an access token (D16). `x-api-key` is not read.
  *
  * An `Authorization` header with another scheme (for example `Basic`) is not a Bouncer
- * credential and is ignored. An empty Bearer token or API key still counts as present,
- * so it fails instead of falling through to the cookie.
+ * credential and is ignored. An empty Bearer value still counts as present, so it fails
+ * instead of falling through to the cookie.
  */
 export function findCredential(request: Request): Credential | null {
   const authorization = request.headers.get("authorization");
   if (authorization !== null) {
     const match = /^bearer(?:\s+(.*))?$/i.exec(authorization.trim());
-    if (match !== null) return { kind: "bearer", token: (match[1] ?? "").trim() };
+    if (match !== null) {
+      const value = (match[1] ?? "").trim();
+      return value.startsWith(API_KEY_PREFIX)
+        ? { kind: "apiKey", key: value }
+        : { kind: "bearer", token: value };
+    }
   }
-
-  const key = request.headers.get(API_KEY_HEADER);
-  if (key !== null) return { kind: "apiKey", key: key.trim() };
 
   const cookie = sessionCookie(request.headers.get("cookie"));
   if (cookie !== null) return { kind: "session", cookie };

@@ -3,7 +3,7 @@ import { resolveConfig, type KitConfig, type ResolvedKitConfig } from "./config.
 import { findCredential } from "./credentials.ts";
 import { isSafeMethod, originAllowed } from "./csrf.ts";
 import type { AuthResult } from "./result.ts";
-import { verifySession } from "./session.ts";
+import { fetchPrincipal } from "./session.ts";
 
 /**
  * Hono middleware, typed by shape so the kit does not depend on Hono (SPEC D9). Void
@@ -25,7 +25,7 @@ export interface Kit {
   /** True when the principal holds `resource:action`. */
   can(principal: Principal | null, resource: string, action: string): boolean;
   /**
-   * Route middleware: answers 401, 403 or 503 with `{ error }` unless the request's
+   * Route middleware: answers 401, 403, 429 or 503 with `{ error }` unless the request's
    * principal holds `resource:action`. The handler can call `verify()` again for free.
    */
   requirePermission(resource: string, action: string): PermissionMiddleware;
@@ -78,11 +78,13 @@ async function authenticateOnce(config: ResolvedKitConfig, request: Request): Pr
       if (!isSafeMethod(request.method) && !originAllowed(request, config.allowedOrigins)) {
         return { principal: null, error: ErrorCode.OriginNotAllowed };
       }
-      return verifySession(config, credential.cookie);
+      return fetchPrincipal(config, { cookie: credential.cookie }, "session");
     case "apiKey":
+      // Browsers never attach an Authorization header on their own, so no origin check.
+      return fetchPrincipal(config, { authorization: `Bearer ${credential.key}` }, "apiKey");
     case "bearer":
-      // API keys arrive in M3 and Bearer tokens in M4. Until then they fail, and never
-      // fall through to the session cookie (SPEC 9, rule 2).
+      // Access tokens arrive in M4. Until then they fail, and never fall through to the
+      // session cookie (SPEC 9, rule 2).
       return { principal: null, error: ErrorCode.InvalidCredential };
   }
 }
@@ -94,6 +96,8 @@ function statusFor(code: ErrorCode): number {
       return 403;
     case ErrorCode.AuthUnavailable:
       return 503;
+    case ErrorCode.RateLimited:
+      return 429;
     default:
       return 401;
   }

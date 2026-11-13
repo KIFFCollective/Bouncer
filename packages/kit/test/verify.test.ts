@@ -40,19 +40,31 @@ function request(init: { method?: string; headers?: Record<string, string> } = {
 }
 
 const withSession = { cookie: `theme=dark; ${SESSION}=abc.def; other=1` };
+const KEY = "bnc_abcdefghijklmnop";
+const keyPrincipal: Principal = {
+  ...principal,
+  kind: "apiKey",
+  credentialKind: "apiKey",
+  credentialId: "key-1",
+  ownerUserId: "user-1",
+};
 
 describe("findCredential", () => {
-  it("prefers Bearer, then API key, then the session cookie", () => {
-    const all = {
-      authorization: "Bearer tok",
-      "x-api-key": "key",
-      cookie: `${SESSION}=s`,
-    };
-    expect(findCredential(request({ headers: all }))?.kind).toBe("bearer");
-    const { authorization: _a, ...noBearer } = all;
-    expect(findCredential(request({ headers: noBearer }))?.kind).toBe("apiKey");
-    expect(findCredential(request({ headers: { cookie: `${SESSION}=s` } }))?.kind).toBe("session");
+  it("prefers Bearer over the session cookie, and tells keys from tokens by prefix", () => {
+    const cookie = `${SESSION}=s`;
+    expect(findCredential(request({ headers: { authorization: "Bearer eyJx", cookie } }))).toEqual({
+      kind: "bearer",
+      token: "eyJx",
+    });
+    expect(
+      findCredential(request({ headers: { authorization: `Bearer ${KEY}`, cookie } })),
+    ).toEqual({ kind: "apiKey", key: KEY });
+    expect(findCredential(request({ headers: { cookie } }))?.kind).toBe("session");
     expect(findCredential(request())).toBeNull();
+  });
+
+  it("does not read x-api-key (D16)", () => {
+    expect(findCredential(request({ headers: { "x-api-key": KEY } }))).toBeNull();
   });
 
   it("reads the Bearer scheme case-insensitively and ignores other schemes", () => {
@@ -200,12 +212,49 @@ describe("authenticate with a session cookie", () => {
   });
 });
 
-describe("explicit credentials not yet supported", () => {
+describe("authenticate with an API key", () => {
+  it("sends the key as Bearer and returns the key principal", async () => {
+    const { kit, fetch } = fakeAuth(() => Response.json({ principal: keyPrincipal }));
+    const result = await kit.authenticate(
+      request({ headers: { ...withSession, authorization: `Bearer ${KEY}` } }),
+    );
+    expect(result).toEqual({ principal: keyPrincipal, error: null });
+    const init = fetch.mock.calls[0]?.[1];
+    const headers = new Headers(init?.headers);
+    expect(headers.get("authorization")).toBe(`Bearer ${KEY}`);
+    // The cookie stays behind: the key alone decides.
+    expect(headers.get("cookie")).toBeNull();
+  });
+
+  it("skips the origin check, because browsers never attach it on their own", async () => {
+    const { kit } = fakeAuth(() => Response.json({ principal: keyPrincipal }));
+    const post = request({
+      method: "POST",
+      headers: { authorization: `Bearer ${KEY}`, origin: "https://evil.example.com" },
+    });
+    expect(await kit.verify(post)).toEqual(keyPrincipal);
+  });
+
+  it("fails on a revoked key, and on a rate-limited one", async () => {
+    const revoked = fakeAuth(() => new Response(null, { status: 401 })).kit;
+    const limited = fakeAuth(() => new Response(null, { status: 429 })).kit;
+    const req = () => request({ headers: { authorization: `Bearer ${KEY}` } });
+    expect((await revoked.authenticate(req())).error).toBe(ErrorCode.InvalidCredential);
+    expect((await limited.authenticate(req())).error).toBe(ErrorCode.RateLimited);
+  });
+
+  it("refuses a session principal returned for a key", async () => {
+    const { kit } = fakeAuth();
+    const result = await kit.authenticate(request({ headers: { authorization: `Bearer ${KEY}` } }));
+    expect(result.error).toBe(ErrorCode.AuthUnavailable);
+  });
+});
+
+describe("access tokens not yet supported", () => {
   it("fail without falling through to the session cookie", async () => {
     const { kit, fetch } = fakeAuth();
     for (const headers of [
-      { ...withSession, authorization: "Bearer tok" },
-      { ...withSession, "x-api-key": "key" },
+      { ...withSession, authorization: "Bearer eyJtok" },
       { ...withSession, authorization: "Bearer" },
     ]) {
       expect(await kit.authenticate(request({ headers }))).toEqual({
@@ -246,6 +295,14 @@ describe("requirePermission", () => {
     const { kit } = fakeAuth(() => new Response(null, { status: 500 }));
     expect((await run(kit, request(), "read")).response?.status).toBe(401);
     expect((await run(kit, request({ headers: withSession }), "read")).response?.status).toBe(503);
+  });
+
+  it("answers 429 for a rate-limited key", async () => {
+    const { kit } = fakeAuth(() => new Response(null, { status: 429 }));
+    const req = request({ headers: { authorization: `Bearer ${KEY}` } });
+    const { response } = await run(kit, req, "read");
+    expect(response?.status).toBe(429);
+    expect(await response?.json()).toEqual({ error: "rate_limited" });
   });
 
   it("answers 403 for a forged write", async () => {

@@ -53,3 +53,45 @@ export function can(principal: Principal | null, resource: string, action: strin
   if (principal === null) return false;
   return principal.permissions.includes(`${resource}:${action}`);
 }
+
+/** Permissions grouped by resource, the shape Better Auth uses: `{ demo: ["read"] }`. */
+export type Statements = Record<string, string[]>;
+
+/** Groups permissions by resource. */
+export function toStatements(permissions: readonly Permission[]): Statements {
+  const result: Statements = {};
+  for (const permission of permissions) {
+    const separator = permission.indexOf(":");
+    const resource = permission.slice(0, separator);
+    const action = permission.slice(separator + 1);
+    (result[resource] ??= []).push(action);
+  }
+  return result;
+}
+
+/**
+ * Flattens statements into permissions, keeping only those in the catalog, sorted and
+ * without duplicates. Anything unknown or malformed is dropped (fail closed).
+ */
+export function fromStatements(statements: unknown): Permission[] {
+  if (typeof statements !== "object" || statements === null) return [];
+  const result = new Set<Permission>();
+  for (const [resource, actions] of Object.entries(statements)) {
+    if (!Array.isArray(actions)) continue;
+    for (const action of actions) {
+      if (typeof action !== "string") continue;
+      const permission = `${resource}:${action}` as const;
+      if (isCatalogPermission(permission)) result.add(permission);
+    }
+  }
+  return [...result].sort();
+}
+
+/** Permissions present in both lists, sorted. Used to narrow a key to its owner's role. */
+export function intersectPermissions(
+  a: readonly Permission[],
+  b: readonly Permission[],
+): Permission[] {
+  const other = new Set(b);
+  return [...new Set(a.filter((permission) => other.has(permission)))].sort();
+}

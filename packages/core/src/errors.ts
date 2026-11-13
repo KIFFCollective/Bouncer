@@ -13,6 +13,8 @@ export const ErrorCode = {
   OriginNotAllowed: "origin_not_allowed",
   /** The auth server could not be reached or answered unexpectedly. */
   AuthUnavailable: "auth_unavailable",
+  /** The credential is valid but has been used too often. Try again later. */
+  RateLimited: "rate_limited",
   /** The principal lacks the permission. */
   Forbidden: "forbidden",
 } as const;

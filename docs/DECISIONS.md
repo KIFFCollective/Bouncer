@@ -117,3 +117,37 @@ section 4.
   them apart from access tokens by the `bnc_` prefix. Asked for by the operator: `Bearer`
   is the standard scheme and `x-api-key` is only a convention. Docs changed now; the kit
   still has the old `x-api-key` branch (it fails closed) until M3 replaces it.
+- 2026-11-13: Dependency rule relaxed at the operator's request: the lockfile fixes exact
+  versions and `package.json` may use ranges, because these libraries move quickly.
+  Better Auth and its plugins stay on one exact version (TECH_STACK 8.1). Updated in
+  TECH_STACK, AGENTS.md and SPEC 6.
+- 2026-11-13: API keys use `@better-auth/api-key` `1.7.18` (operator approved), pinned
+  to match `better-auth`. Since Better Auth 1.7 the plugin is a separate package. Checked
+  in its source: `verifyApiKey` is server-only, the key header setting only matters for
+  session mocking (left off), and keys are stored as a SHA-256 hash plus the first six
+  characters.
+- 2026-11-13: Two key configurations: `default` for user-owned keys and `org` for
+  organization-owned keys, both with the `bnc_` prefix. A user key records the
+  organization it acts for in its metadata, and at verify time its permissions are
+  intersected with the owner's current role there (SPEC 10). Org roles do not feed key
+  permissions on their own; the plugin keeps them separate.
+- 2026-11-13: The plugin's default per-key rate limit is 10 requests a day. Set to 1000
+  a minute. Every verify writes the key row (request count), so each key-authenticated
+  request costs one D1 write. Accepted for v1; `deferUpdates` needs a background task
+  handler.
+- 2026-11-13: Better Auth's HTTP endpoints for keys (`/api-key/*`) are in `disabledPaths`.
+  Keys are only created, listed and revoked through the auth server's keys page and its
+  services, which check permissions and write the audit trail. `auth.api` calls still
+  work.
+- 2026-11-13: Keys are created through `POST /api/keys`, not a page action, because the
+  full key must reach the browser once and Void ignores data returned from page actions
+  (Void 1.4.0 `handlePageMutation`). The route checks the exact origin itself, because
+  Better Auth trusts every `*.kiff.website` origin.
+- 2026-11-13: Organization roles are built from `core`'s catalog and role map plus Better
+  Auth's default organization statements and an `apiKey` statement (owners and admins
+  manage organization keys). This settles D3 for the auth server.
+- 2026-11-13: The audit trail is our own `audit_event` table (Drizzle via `void/db`), not
+  the community audit log plugin: one table, no new dependency. It covers key create and
+  revoke; role changes are a TODO.
+- 2026-11-13: `ErrorCode.RateLimited` (`rate_limited`, HTTP 429) added for keys that hit
+  their rate limit.

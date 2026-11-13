@@ -1,5 +1,9 @@
-/** Header that carries an API key. */
-export const API_KEY_HEADER = "x-api-key";
+/**
+ * Every API key starts with this. Keys travel as `Authorization: Bearer <key>`, like
+ * access tokens, and the prefix tells them apart: a JWT always starts with `eyJ` (D16).
+ * Part of the contract: changing it breaks every issued key.
+ */
+export const API_KEY_PREFIX = "bnc_";
 
 /** JWT `typ` header required on access tokens (RFC 9068). */
 export const ACCESS_TOKEN_TYPE = "at+jwt";

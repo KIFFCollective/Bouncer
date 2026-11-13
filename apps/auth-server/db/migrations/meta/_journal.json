@@ -8,6 +8,13 @@
       "when": 1794113518835,
       "tag": "20261108045158_flashy_chameleon",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1794555308475,
+      "tag": "20261113073508_panoramic_joystick",
+      "breakpoints": true
     }
   ]
 }

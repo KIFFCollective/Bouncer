@@ -19,6 +19,8 @@ Open work. **[Agent]** items a coding agent can do. **[Operator]** items need th
       `void secret put BOUNCER_APP_URL=https://demo.kiff.website` and `pnpm run deploy` in
       `apps/demo-app`. Then sign in on auth.kiff.website and open demo.kiff.website.
 - [x] **[Operator]** Push to GitHub and check the new CI `smoke` job.
+- [ ] **[Operator]** Deploy M3: `pnpm run deploy` in `apps/auth-server` (applies the
+      `apikey` and `audit_event` migration), then in `apps/demo-app`. No new secrets.
 - [ ] **[Operator]** Later: remove the `AUTH_SETUP_TOKEN` secret from `auth-server`. The
       bootstrap administrator exists, so it unlocks nothing.
 - [ ] **[Operator]** Later: choose an email provider (for example Cloudflare Email or
@@ -39,21 +41,24 @@ VERIFY items. Each one gets a `docs/DECISIONS.md` line when checked.
 - [x] **[Agent]** `vp pack` builds the libraries and removes `.ts` import extensions
       (TECH_STACK 8.6).
 - [ ] **[Agent]** Void's `defineAuth` accepts the API key, organization, JWT and OAuth
-      provider plugins and `advanced.crossSubDomainCookies`.
+      provider plugins and `advanced.crossSubDomainCookies`. All but the OAuth provider
+      checked (M1, M3); cross-subdomain cookies work on kiff.website.
 - [ ] **[Agent]** Void builds the Better Auth instance per request and uses Drizzle on D1
       (SPEC 11).
 - [x] **[Agent]** Void route files accept plain Hono middleware (for
       `requirePermission`).
 - [x] **[Agent]** Void page actions already check `Origin`, or not (SPEC 11). They do,
       for browser posts; requests with no `Origin` pass.
-- [ ] **[Agent]** M3: build the organization plugin's access control from `core`'s
+- [x] **[Agent]** M3: build the organization plugin's access control from `core`'s
       catalog and role map (D3), so Better Auth and the kit share one definition.
+- [ ] **[Agent]** Audit role changes too (SPEC 12). M3 covers key create and revoke only.
 - [ ] **[Agent]** Better Auth access tokens and RFC 9068: `typ: at+jwt`, claim hooks for
       roles and the machine token marker.
-- [ ] **[Agent]** Whether org roles feed API key permissions automatically.
-- [ ] **[Agent]** Better Auth's API key plugin can issue keys with the `bnc_` prefix
-      (D16), and how its own endpoints read keys (header name), since the kit sends them
-      as Bearer.
+- [x] **[Agent]** Whether org roles feed API key permissions automatically. They do not;
+      the auth server intersects them at verify time.
+- [x] **[Agent]** Better Auth's API key plugin can issue keys with the `bnc_` prefix
+      (D16). Its header setting only matters for session mocking, which is off; keys are
+      verified server-side through `auth.api.verifyApiKey`.
 - [ ] **[Agent]** Better Auth's access control statements object is light enough for
       Worker bundles, or `core` must stay independent of it.
 - [ ] **[Agent]** Whether the OAuth provider fetches its own URL, needing
@@ -63,7 +68,9 @@ VERIFY items. Each one gets a `docs/DECISIONS.md` line when checked.
 - [ ] **[Agent]** File the two Void issues in `docs/ISSUES.md` upstream, with the
       operator's go-ahead.
 - [ ] **[Agent]** Read the Worker service binding docs for the kit's custom fetcher.
-- [ ] **[Agent]** Evaluate the community audit log plugin for Better Auth.
+- [x] **[Agent]** Evaluate the community audit log plugin for Better Auth. Not used: one
+      small `audit_event` table written by the key service needs no new dependency, and
+      Better Auth's key endpoints are disabled so the service sees every change.
 - [ ] **[Agent]** Evaluate npm provenance for releases from CI.
 - [ ] **[Agent]** Root files (`docs/`, `*.md`, `.github/`, root `package.json`) are not
       covered by any workspace's `vp check`. Decide whether to add a root format check.

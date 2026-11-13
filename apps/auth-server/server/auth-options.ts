@@ -1,7 +1,10 @@
+import { apiKey } from "@better-auth/api-key";
 import type { BetterAuthOptions } from "better-auth";
 import { APIError } from "better-auth/api";
 import { jwt } from "better-auth/plugins/jwt";
 import { organization } from "better-auth/plugins/organization";
+import { ac, roles } from "./access-control.ts";
+import { API_KEY_HTTP_PATHS, apiKeyConfigurations } from "./api-key-config.ts";
 import {
   canCreateOrganization,
   decideSignUp,
@@ -39,6 +42,10 @@ export function buildAuthOptions(
       // let a signed-out user pass until it expired (SPEC 10).
       cookieCache: { enabled: false },
     },
+    // API keys are created, listed and revoked only through this server's pages, which
+    // check permissions and write the audit trail. Better Auth's own HTTP endpoints for
+    // keys would bypass both, so they are switched off (`auth.api` calls still work).
+    disabledPaths: [...(defaults.disabledPaths ?? []), ...API_KEY_HTTP_PATHS],
     // Shared across Worker instances, so every instance sees the same count.
     rateLimit: { ...defaults.rateLimit, storage: "database" },
     advanced: {
@@ -78,9 +85,12 @@ export function buildAuthOptions(
     },
     plugins: [
       organization({
+        ac,
+        roles,
         allowUserToCreateOrganization: (user) => canCreateOrganization(user.email, settings),
       }),
       jwt(),
+      apiKey(apiKeyConfigurations),
     ],
   } satisfies BetterAuthOptions;
 }
