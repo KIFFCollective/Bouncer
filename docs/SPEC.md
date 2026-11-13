@@ -1,6 +1,6 @@
 # Bouncer Spec
 
-Status: v0.7, 2026-11-13. Decisions confirmed; M0 to M2 done, M3 code done (see
+Status: v0.7, 2026-11-13. Decisions confirmed; M0 to M3 done (see
 `docs/roadmap/v1.md`).
 
 ## 1. Purpose

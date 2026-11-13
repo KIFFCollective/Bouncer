@@ -19,7 +19,7 @@ Open work. **[Agent]** items a coding agent can do. **[Operator]** items need th
       `void secret put BOUNCER_APP_URL=https://demo.kiff.website` and `pnpm run deploy` in
       `apps/demo-app`. Then sign in on auth.kiff.website and open demo.kiff.website.
 - [x] **[Operator]** Push to GitHub and check the new CI `smoke` job.
-- [ ] **[Operator]** Deploy M3: `pnpm run deploy` in `apps/auth-server` (applies the
+- [x] **[Operator]** Deploy M3: `pnpm run deploy` in `apps/auth-server` (applies the
       `apikey` and `audit_event` migration), then in `apps/demo-app`. No new secrets.
 - [ ] **[Operator]** Later: remove the `AUTH_SETUP_TOKEN` secret from `auth-server`. The
       bootstrap administrator exists, so it unlocks nothing.

@@ -151,3 +151,6 @@ section 4.
   revoke; role changes are a TODO.
 - 2026-11-13: `ErrorCode.RateLimited` (`rate_limited`, HTTP 429) added for keys that hit
   their rate limit.
+- 2026-11-13: M3 done. CI `smoke` job green with `smoke-m3.ts`. The operator deployed
+  both apps, created a key on auth.kiff.website, called demo.kiff.website with it, and
+  saw it refused after revoking.
