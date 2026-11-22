@@ -1,0 +1,257 @@
+// The OAuth provider's browser steps (sign-in during an authorization, consent) and client
+// administration (SPEC 8, D10). Better Auth's OAuth provider does the protocol work; this
+// file adapts it to the server's pages.
+
+import type { BouncerAuth } from "../void-auth.ts";
+import { APP_SCOPES, OIDC_SCOPES } from "../oauth-config.ts";
+import { AccountError, type AuthHeaders } from "./accounts.ts";
+import { isAPIError } from "better-auth/api";
+
+/**
+ * Query parameter the login page adds after a failed sign-in during an authorization.
+ * It is removed before the signed query goes back to Better Auth, whose signature covers
+ * every other parameter.
+ */
+export const LOGIN_ERROR_PARAM = "bouncer_error";
+
+/** The signed authorization query Better Auth put on the page URL, or null if none. */
+export function signedOAuthQuery(url: string): string | null {
+  const params = new URL(url).searchParams;
+  if (!params.has("sig")) return null;
+  params.delete(LOGIN_ERROR_PARAM);
+  return params.toString();
+}
+
+/**
+ * A JSON request carrying `body`, for calls that continue an authorization. The
+ * provider's authorize step refuses to run without a request, and Better Auth reads the
+ * body from it, so it must match the body passed alongside (the page's own request holds
+ * the native form). With JSON accepted, the provider returns `{ redirect, url }` instead
+ * of throwing a redirect. Cookies and Origin come from the page's request.
+ */
+function jsonRequest(page: Request, body: unknown): { headers: Headers; request: Request } {
+  const headers = new Headers(page.headers);
+  headers.set("accept", "application/json");
+  headers.set("content-type", "application/json");
+  headers.delete("content-length");
+  const request = new Request(page.url, { method: "POST", headers, body: JSON.stringify(body) });
+  return { headers, request };
+}
+
+/**
+ * Better Auth answers calls that carry a `request` with a `Response`, and refusals then
+ * arrive as error responses instead of thrown errors. This reads either shape. A refusal
+ * becomes an AccountError; Better Auth's message is not shown, so nothing leaks.
+ */
+async function unwrap(result: unknown): Promise<{ headers: Headers; payload: unknown }> {
+  let headers = new Headers();
+  let payload: unknown = result;
+  if (
+    typeof result === "object" &&
+    result !== null &&
+    "headers" in result &&
+    "response" in result
+  ) {
+    headers = result.headers instanceof Headers ? result.headers : headers;
+    payload = result.response;
+  }
+  if (payload instanceof Response) {
+    if (!payload.ok) throw new AccountError("email", "Email or password is incorrect.");
+    for (const cookie of payload.headers.getSetCookie()) headers.append("set-cookie", cookie);
+    payload = await payload.json().catch(() => null);
+  }
+  return { headers, payload };
+}
+
+function redirectUrl(response: unknown): string | null {
+  return typeof response === "object" &&
+    response !== null &&
+    "url" in response &&
+    typeof response.url === "string"
+    ? response.url
+    : null;
+}
+
+/**
+ * Signs in and continues the authorization in `oauthQuery`. Returns the session cookies
+ * and where to go next: the consent page, or the client with a code. `request` is the
+ * page's own request: the provider's authorize step refuses to run without one.
+ */
+export async function signInForAuthorization(
+  auth: BouncerAuth,
+  request: Request,
+  input: { email: string; password: string },
+  oauthQuery: string,
+): Promise<{ headers: AuthHeaders; next: string }> {
+  try {
+    // `oauth_query` is read by the provider's sign-in hook, outside the endpoint's schema.
+    const body = { ...input, oauth_query: oauthQuery } as typeof input;
+    const result: unknown = await auth.api.signInEmail({
+      body,
+      ...jsonRequest(request, body),
+      returnHeaders: true,
+    });
+    const { headers, payload } = await unwrap(result);
+    const next = redirectUrl(payload);
+    if (next === null) throw new AccountError("email", "Email or password is incorrect.");
+    return { headers, next };
+  } catch (error) {
+    if (isAPIError(error) && error.statusCode >= 400 && error.statusCode < 500) {
+      // One message for every failure, as on the normal login form.
+      throw new AccountError("email", "Email or password is incorrect.");
+    }
+    throw error;
+  }
+}
+
+export interface ConsentRequest {
+  readonly clientName: string;
+  readonly scopes: readonly string[];
+}
+
+/** What the consent page shows: which client asks for which scopes. */
+export async function describeConsent(
+  auth: BouncerAuth,
+  headers: Headers,
+  oauthQuery: string,
+): Promise<ConsentRequest> {
+  const params = new URLSearchParams(oauthQuery);
+  const clientId = params.get("client_id") ?? "";
+  const client = await auth.api.getOAuthClientPublic({ query: { client_id: clientId }, headers });
+  return {
+    clientName: client?.client_name ?? clientId,
+    scopes: (params.get("scope") ?? "").split(" ").filter((s) => s !== ""),
+  };
+}
+
+/** Records the person's answer and returns where the provider sends the browser next. */
+export async function answerConsent(
+  auth: BouncerAuth,
+  request: Request,
+  oauthQuery: string,
+  accept: boolean,
+): Promise<string> {
+  const body = { accept, oauth_query: oauthQuery };
+  const result: unknown = await auth.api.oauth2Consent({ body, ...jsonRequest(request, body) });
+  const next = redirectUrl((await unwrap(result)).payload);
+  if (next === null) throw new Error("oauth: consent returned no redirect");
+  return next;
+}
+
+// ---------------------------------------------------------------------------------------
+// Client administration. Only the bootstrap administrator may do this; the provider's
+// `clientPrivileges` enforces it too (oauth-config.ts).
+
+export type ClientKind = "web" | "machine";
+
+export interface CreateClientInput {
+  readonly kind: ClientKind;
+  readonly name: string;
+  /** Web clients: where the provider may send codes. */
+  readonly redirectUris: readonly string[];
+  /** Apps (token audiences) the client may get tokens for. */
+  readonly resources: readonly string[];
+  /** Web clients: scopes it may ask users for. Machine clients: scopes it gets. */
+  readonly scopes: readonly string[];
+  /** Web clients: a first-party app that skips the consent screen. */
+  readonly firstParty: boolean;
+}
+
+export interface ClientSummary {
+  readonly clientId: string;
+  readonly name: string;
+  readonly kind: ClientKind;
+  readonly redirectUris: readonly string[];
+  readonly scopes: readonly string[];
+  readonly firstParty: boolean;
+}
+
+/** Creates a client and returns its secret, which is shown once and stored hashed. */
+export async function createClient(
+  auth: BouncerAuth,
+  headers: Headers,
+  allowedResources: readonly string[],
+  input: CreateClientInput,
+): Promise<{ clientId: string; clientSecret: string }> {
+  const appScopes = new Set(APP_SCOPES);
+  const userScopes = new Set([...OIDC_SCOPES, ...APP_SCOPES]);
+  const allowed = input.kind === "machine" ? appScopes : userScopes;
+  if (input.scopes.length === 0 || !input.scopes.every((s) => allowed.has(s))) {
+    throw new AccountError("scopes", "Choose scopes from the list.");
+  }
+  if (input.resources.length === 0 || !input.resources.every((r) => allowedResources.includes(r))) {
+    throw new AccountError("resources", "Choose at least one app this client may call.");
+  }
+  if (input.kind === "web" && input.redirectUris.length === 0) {
+    throw new AccountError("redirectUris", "A web client needs at least one redirect URI.");
+  }
+
+  const common = {
+    client_name: input.name,
+    token_endpoint_auth_method: "client_secret_basic" as const,
+    scope: input.scopes.join(" "),
+    resources: [...input.resources],
+  };
+  const body =
+    input.kind === "machine"
+      ? {
+          ...common,
+          grant_types: ["client_credentials" as const],
+          // The admin-assigned scopes (SPEC 10). Without them the provider refuses the
+          // client_credentials grant.
+          client_credentials_scopes: [...input.scopes],
+        }
+      : {
+          ...common,
+          grant_types: ["authorization_code" as const, "refresh_token" as const],
+          redirect_uris: [...input.redirectUris],
+          skip_consent: input.firstParty,
+        };
+  try {
+    const created = await auth.api.adminCreateOAuthClient({ body, headers });
+    if (created.client_secret === undefined) throw new Error("oauth: client has no secret");
+    return { clientId: created.client_id, clientSecret: created.client_secret };
+  } catch (error) {
+    if (isAPIError(error) && error.statusCode >= 400 && error.statusCode < 500) {
+      throw new AccountError("name", oauthErrorMessage(error));
+    }
+    throw error;
+  }
+}
+
+export async function listClients(auth: BouncerAuth, headers: Headers): Promise<ClientSummary[]> {
+  const clients = (await auth.api.getOAuthClients({ headers })) ?? [];
+  return clients.map((client) => ({
+    clientId: client.client_id,
+    name: client.client_name ?? client.client_id,
+    kind: client.grant_types?.includes("client_credentials") === true ? "machine" : "web",
+    redirectUris: client.redirect_uris ?? [],
+    scopes: (client.scope ?? "").split(" ").filter((s) => s !== ""),
+    firstParty: client.skip_consent === true,
+  }));
+}
+
+export async function deleteClient(
+  auth: BouncerAuth,
+  headers: Headers,
+  clientId: string,
+): Promise<void> {
+  try {
+    await auth.api.deleteOAuthClient({ body: { client_id: clientId }, headers });
+  } catch (error) {
+    if (isAPIError(error) && error.statusCode >= 400 && error.statusCode < 500) {
+      throw new AccountError("clientId", oauthErrorMessage(error));
+    }
+    throw error;
+  }
+}
+
+/** OAuth errors carry `error_description`; Better Auth's own carry `message`. */
+function oauthErrorMessage(error: { body?: unknown; message: string }): string {
+  const body = error.body as { error_description?: unknown; message?: unknown } | undefined;
+  if (typeof body?.error_description === "string" && body.error_description !== "") {
+    return body.error_description;
+  }
+  if (typeof body?.message === "string" && body.message !== "") return body.message;
+  return error.message !== "" ? error.message : "The request was refused.";
+}

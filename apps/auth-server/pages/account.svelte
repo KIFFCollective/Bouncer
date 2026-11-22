@@ -46,6 +46,9 @@
   <p>Signed in as <strong>{user.name}</strong> ({user.email}).</p>
   <button onclick={signOut}>Sign out</button>
   <p><a href="/keys">API keys</a> for scripts and CLIs.</p>
+  {#if canCreateOrganization}
+    <p><a href="/clients">OAuth clients</a> for other apps and services.</p>
+  {/if}
 
   {#if setupTokenStillSet}
     <p role="alert">

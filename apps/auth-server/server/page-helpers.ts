@@ -20,3 +20,17 @@ export async function withFormErrors<T>(run: () => Promise<T>): Promise<T> {
     throw error;
   }
 }
+
+/**
+ * Reads a native HTML form post (`application/x-www-form-urlencoded`). Void's
+ * `withValidator` only accepts JSON, and the OAuth steps post natively so the browser
+ * follows the final redirect itself. Returns null when the body does not match `schema`.
+ */
+export async function readForm<T>(
+  c: { req: { parseBody(): Promise<Record<string, unknown>> } },
+  schema: { safeParse(value: unknown): { success: true; data: T } | { success: false } },
+): Promise<T | null> {
+  const body = await c.req.parseBody().catch(() => null);
+  const parsed = schema.safeParse(body);
+  return parsed.success ? parsed.data : null;
+}

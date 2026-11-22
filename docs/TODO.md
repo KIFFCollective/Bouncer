@@ -21,6 +21,9 @@ Open work. **[Agent]** items a coding agent can do. **[Operator]** items need th
 - [x] **[Operator]** Push to GitHub and check the new CI `smoke` job.
 - [x] **[Operator]** Deploy M3: `pnpm run deploy` in `apps/auth-server` (applies the
       `apikey` and `audit_event` migration), then in `apps/demo-app`. No new secrets.
+- [ ] **[Operator]** Deploy M4: `void secret put AUTH_OAUTH_RESOURCES=https://demo.kiff.website`
+      and `pnpm run deploy` in `apps/auth-server` (applies the OAuth migration), then
+      `pnpm run deploy` in `apps/demo-app`.
 - [ ] **[Operator]** Later: remove the `AUTH_SETUP_TOKEN` secret from `auth-server`. The
       bootstrap administrator exists, so it unlocks nothing.
 - [ ] **[Operator]** Later: choose an email provider (for example Cloudflare Email or
@@ -40,9 +43,9 @@ VERIFY items. Each one gets a `docs/DECISIONS.md` line when checked.
       setting name for allowed build scripts (TECH_STACK 8.5, 9.10).
 - [x] **[Agent]** `vp pack` builds the libraries and removes `.ts` import extensions
       (TECH_STACK 8.6).
-- [ ] **[Agent]** Void's `defineAuth` accepts the API key, organization, JWT and OAuth
-      provider plugins and `advanced.crossSubDomainCookies`. All but the OAuth provider
-      checked (M1, M3); cross-subdomain cookies work on kiff.website.
+- [x] **[Agent]** Void's `defineAuth` accepts the API key, organization, JWT and OAuth
+      provider plugins and `advanced.crossSubDomainCookies`. All checked (M1, M3, M4);
+      cross-subdomain cookies work on kiff.website.
 - [ ] **[Agent]** Void builds the Better Auth instance per request and uses Drizzle on D1
       (SPEC 11).
 - [x] **[Agent]** Void route files accept plain Hono middleware (for
@@ -52,17 +55,23 @@ VERIFY items. Each one gets a `docs/DECISIONS.md` line when checked.
 - [x] **[Agent]** M3: build the organization plugin's access control from `core`'s
       catalog and role map (D3), so Better Auth and the kit share one definition.
 - [ ] **[Agent]** Audit role changes too (SPEC 12). M3 covers key create and revoke only.
-- [ ] **[Agent]** Better Auth access tokens and RFC 9068: `typ: at+jwt`, claim hooks for
-      roles and the machine token marker.
+- [x] **[Agent]** Better Auth access tokens and RFC 9068: `typ: at+jwt`, claim hooks for
+      roles and the machine token marker. JWTs carry `typ: at+jwt` when the request names
+      a `resource`; claims are added through the provider's `extensions` hook.
 - [x] **[Agent]** Whether org roles feed API key permissions automatically. They do not;
       the auth server intersects them at verify time.
 - [x] **[Agent]** Better Auth's API key plugin can issue keys with the `bnc_` prefix
       (D16). Its header setting only matters for session mocking, which is off; keys are
       verified server-side through `auth.api.verifyApiKey`.
-- [ ] **[Agent]** Better Auth's access control statements object is light enough for
-      Worker bundles, or `core` must stay independent of it.
-- [ ] **[Agent]** Whether the OAuth provider fetches its own URL, needing
-      `global_fetch_strictly_public`.
+- [x] **[Agent]** Better Auth's access control statements object is light enough for
+      Worker bundles, or `core` must stay independent of it. `core` stays independent;
+      only `auth-server` imports Better Auth's access control (M3).
+- [x] **[Agent]** Whether the OAuth provider fetches its own URL, needing
+      `global_fetch_strictly_public`. It does not: its only outbound fetch is back-channel
+      logout, which is not configured.
+- [ ] **[Agent]** Organization choice during OAuth sign-in (the provider's `postLogin`
+      page). Today a token acts for the active organization, or the only one; a person in
+      several organizations with none active gets a token with no role permissions.
 - [x] **[Agent]** Both apps start under `vp dev` in CI and share cookies on `localhost`
       (D11). Verified on Windows and in CI (Linux).
 - [ ] **[Agent]** File the two Void issues in `docs/ISSUES.md` upstream, with the

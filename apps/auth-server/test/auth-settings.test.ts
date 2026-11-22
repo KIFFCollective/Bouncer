@@ -15,6 +15,7 @@ const invite: AuthSettings = {
   bootstrapEmail: "owner@example.com",
   signUpMode: "invite",
   setupToken: "s".repeat(32),
+  oauthResources: [],
 };
 
 describe("readAuthSettings", () => {
@@ -24,7 +25,28 @@ describe("readAuthSettings", () => {
       bootstrapEmail: null,
       signUpMode: "invite",
       setupToken: null,
+      oauthResources: [],
     });
+  });
+
+  it("reads OAuth resources as a list of origins", () => {
+    expect(
+      readAuthSettings({
+        AUTH_OAUTH_RESOURCES:
+          " https://demo.example.com, http://localhost:5181 ,,https://demo.example.com",
+      }).oauthResources,
+    ).toEqual(["https://demo.example.com", "http://localhost:5181"]);
+  });
+
+  it("rejects OAuth resources that are not bare origins", () => {
+    for (const value of [
+      "demo.example.com",
+      "https://demo.example.com/",
+      "https://demo.example.com/api",
+      "http://demo.example.com",
+    ]) {
+      expect(() => readAuthSettings({ AUTH_OAUTH_RESOURCES: value })).toThrow(AuthSettingsError);
+    }
   });
 
   it("normalizes values", () => {
@@ -39,6 +61,7 @@ describe("readAuthSettings", () => {
       bootstrapEmail: "owner@example.com",
       signUpMode: "open",
       setupToken: null,
+      oauthResources: [],
     });
   });
 

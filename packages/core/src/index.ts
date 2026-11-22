@@ -17,6 +17,7 @@ export {
   ACCESS_TOKEN_TYPE,
   API_KEY_PREFIX,
   Claim,
+  JWKS_PATH,
   PRINCIPAL_PATH,
   SESSION_COOKIE,
 } from "./constants.ts";

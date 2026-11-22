@@ -13,7 +13,8 @@ export function getKit(): Kit {
     const authUrl = env.BOUNCER_AUTH_URL.replace(/\/+$/, "");
     kit = createKit({
       authUrl,
-      issuer: `${authUrl}/api/auth`,
+      // The auth server's issuer is its origin (auth-server/server/auth-options.ts).
+      issuer: new URL(authUrl).origin,
       audience: new URL(env.BOUNCER_APP_URL).origin,
     });
   }

@@ -154,3 +154,38 @@ section 4.
 - 2026-11-13: M3 done. CI `smoke` job green with `smoke-m3.ts`. The operator deployed
   both apps, created a key on auth.kiff.website, called demo.kiff.website with it, and
   saw it refused after revoking.
+- 2026-11-13: The OAuth provider is `@better-auth/oauth-provider` `1.7.18` (operator
+  approved), pinned to match `better-auth`. The kit takes `jose` `6.2.15` (D9). Checked in
+  the provider's source: access tokens are JWTs with `typ: at+jwt` when the request names
+  a `resource`, opaque otherwise; a machine token's `sub` is its client id; the only
+  outbound fetch is back-channel logout (not configured), so no
+  `global_fetch_strictly_public`.
+- 2026-11-13: The issuer is the auth server's origin (`https://auth.kiff.website`), not
+  `<origin>/api/auth`. With the default, OpenID discovery would live at
+  `/api/auth/.well-known/openid-configuration`, which Void forwards to Better Auth, where
+  that endpoint is server-only. With the origin as issuer, both discovery documents are
+  root paths that `routes/.well-known/[...path].ts` serves. Kits set `issuer` to the auth
+  origin. Changes SPEC 11.
+- 2026-11-13: Token audiences come from `AUTH_OAUTH_RESOURCES` (a list of app origins).
+  The provider requires clients to be linked to each resource they request.
+- 2026-11-13: Access tokens live 15 minutes (D5). User tokens carry `name`, `org_id`,
+  `roles` and `entitlements` (the role's permissions), added through the provider's
+  `extensions` access-token claims hook, which also receives the session id; the kit
+  intersects scopes with `entitlements`. Machine tokens carry `bouncer_machine: true` and
+  get only their admin-assigned `client_credentials_scopes`; the kit requires
+  `sub === client_id` for them.
+- 2026-11-13: Clients and resources are managed only by the bootstrap administrator
+  (`clientPrivileges`, `resourcePrivileges`); the provider's default lets any signed-in
+  user create clients. Dynamic client registration stays off. Clients are created through
+  `POST /api/clients` so the secret is shown once.
+- 2026-11-13: The OAuth sign-in and consent steps post native HTML forms, because the last
+  redirect goes to another origin and Void's client uses `fetch`, which cannot follow it.
+  Void's `withValidator` only reads JSON, so those actions read the form with Hono's
+  `parseBody()` and check it with zod.
+- 2026-11-13: The provider's authorize step needs a `Request` on the context. Server
+  calls that continue an authorization (sign-in, consent) pass a JSON `Request` that
+  matches the body, because Better Auth reads the body from it. With a request attached,
+  refusals come back as error responses, not thrown errors; the service handles both.
+- 2026-11-13: Consent is asked again when a client requests a different resource. Web
+  clients need `https` redirect URIs on a real host; `localhost` and `127.0.0.1` are
+  refused for them.

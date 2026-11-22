@@ -1,10 +1,12 @@
 import { apiKey } from "@better-auth/api-key";
+import { oauthProvider } from "@better-auth/oauth-provider";
 import type { BetterAuthOptions } from "better-auth";
 import { APIError } from "better-auth/api";
 import { jwt } from "better-auth/plugins/jwt";
 import { organization } from "better-auth/plugins/organization";
 import { ac, roles } from "./access-control.ts";
 import { API_KEY_HTTP_PATHS, apiKeyConfigurations } from "./api-key-config.ts";
+import { oauthProviderOptions } from "./oauth-config.ts";
 import {
   canCreateOrganization,
   decideSignUp,
@@ -45,7 +47,9 @@ export function buildAuthOptions(
     // API keys are created, listed and revoked only through this server's pages, which
     // check permissions and write the audit trail. Better Auth's own HTTP endpoints for
     // keys would bypass both, so they are switched off (`auth.api` calls still work).
-    disabledPaths: [...(defaults.disabledPaths ?? []), ...API_KEY_HTTP_PATHS],
+    // `/token` is the JWT plugin's session-token endpoint. Off, so browser sessions never
+    // get a JWT signed with the access-token key (OAuth provider docs).
+    disabledPaths: [...(defaults.disabledPaths ?? []), ...API_KEY_HTTP_PATHS, "/token"],
     // Shared across Worker instances, so every instance sees the same count.
     rateLimit: { ...defaults.rateLimit, storage: "database" },
     advanced: {
@@ -89,8 +93,11 @@ export function buildAuthOptions(
         roles,
         allowUserToCreateOrganization: (user) => canCreateOrganization(user.email, settings),
       }),
-      jwt(),
+      // The issuer is this server's origin, not `<origin>/api/auth`, so the discovery
+      // documents sit at the root `/.well-known/*` paths, which routes/.well-known serves.
+      jwt({ disableSettingJwtHeader: true, jwt: { issuer: requestOrigin } }),
       apiKey(apiKeyConfigurations),
+      oauthProvider(oauthProviderOptions(settings)),
     ],
   } satisfies BetterAuthOptions;
 }

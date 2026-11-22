@@ -1,6 +1,6 @@
 # Bouncer Spec
 
-Status: v0.7, 2026-11-13. Decisions confirmed; M0 to M3 done (see
+Status: v0.8, 2026-11-13. Decisions confirmed; M0 to M3 done, M4 code done (see
 `docs/roadmap/v1.md`).
 
 ## 1. Purpose
@@ -263,7 +263,9 @@ Effective permissions:
 A user-owned key acts in one organization, chosen when it is created. A key may only be
 given permissions its creator holds in that organization. Organization keys are created
 and revoked by the organization's owners and admins.
-- OAuth user token: scopes intersected with the user's role permissions.
+- OAuth user token: scopes intersected with the user's role permissions. The auth
+  server puts the role permissions in the token's `entitlements` claim when it is
+  issued, so they are frozen until it expires (15 minutes, D5).
 - Machine token: scopes assigned by an admin.
 
 Scopes are written as `resource:action` (for example `files:read`), so mapping to
@@ -278,11 +280,15 @@ so a logged-out user cannot pass.
 - D1 access goes through Drizzle via `void/db`. Void builds the Better Auth instance
   from `auth.ts`, so we do not write a per-request factory. VERIFY both against
   `node_modules/void/docs/` once installed.
-- Void only forwards `/api/auth/*` to Better Auth. The issuer is `<origin>/api/auth`.
-  Add `routes/.well-known/[...path].ts` so OAuth discovery URLs pass through
-  (TECH_STACK 8.2).
-- Set `compatibility_flags: ["global_fetch_strictly_public"]` on `auth-server` if it
-  ever fetches its own URL (TECH_STACK trap 9.1). VERIFY whether the OAuth provider does.
+- Void only forwards `/api/auth/*` to Better Auth. The issuer is the auth server's
+  origin (set through the JWT plugin's `issuer`), so both discovery documents sit at the
+  root, served by `routes/.well-known/[...path].ts` (TECH_STACK 8.2). The JWKS stays at
+  `/api/auth/jwks`.
+- The OAuth provider never fetches its own URL (checked 2026-11-13), so `auth-server`
+  needs no `global_fetch_strictly_public` (TECH_STACK trap 9.1).
+- Apps that accept access tokens are listed in `AUTH_OAUTH_RESOURCES`. Each is an OAuth
+  `resource` and the `aud` of its tokens, and must equal the app's kit `audience`.
+  Clients must name a resource; tokens without one are opaque and the kit refuses them.
 - Routes that need the auth instance itself go through one wrapper around
   `c.get("__voidAuth")` (void#661).
 - Domains (D15): M0 runs on `workers.dev`. From M1, both apps run on subdomains of the
@@ -350,13 +356,6 @@ Milestones M0 to M5 live in `docs/roadmap/v1.md`. Later work, not v1:
 
 Open work is tracked in `docs/TODO.md`. The unverified claims are:
 
-- Whether the statements object from Better Auth's access control imports lightly enough
-  for Worker bundles. `core` must define the catalog without importing Better Auth, and
-  `auth-server` converts it.
-- Whether Void's `defineAuth` accepts the API key, organization, JWT and OAuth provider
-  plugins plus cross-subdomain cookie settings without fighting Void's defaults.
-- Whether Better Auth access tokens follow RFC 9068 fully, and exactly which custom
-  claim hooks exist.
 - Worker service bindings for auth calls: docs not read.
 - (Settled in M0: install, dev, check, test, build and deploy all work in the pnpm
   workspace. See TECH_STACK 8.5.)

@@ -250,7 +250,7 @@ describe("authenticate with an API key", () => {
   });
 });
 
-describe("access tokens not yet supported", () => {
+describe("malformed access tokens", () => {
   it("fail without falling through to the session cookie", async () => {
     const { kit, fetch } = fakeAuth();
     for (const headers of [

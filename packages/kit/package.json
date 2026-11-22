@@ -27,7 +27,8 @@
     "test": "vp test run"
   },
   "dependencies": {
-    "@kiffcollective/bouncer-core": "workspace:*"
+    "@kiffcollective/bouncer-core": "workspace:*",
+    "jose": "6.2.15"
   },
   "devDependencies": {
     "typescript": "7.0.2",

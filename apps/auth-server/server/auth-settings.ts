@@ -14,6 +14,11 @@ export interface AuthSettings {
    * means the bootstrap account cannot be created. Never log it.
    */
   readonly setupToken: string | null;
+  /**
+   * Apps that accept access tokens, as origins. Each is an OAuth `resource` and the `aud`
+   * of tokens issued for it (SPEC 9, rule 3).
+   */
+  readonly oauthResources: readonly string[];
 }
 
 /** Long enough that guessing is hopeless; `openssl rand -base64 32` gives 44 characters. */
@@ -33,7 +38,39 @@ export function readAuthSettings(env: Record<string, unknown>): AuthSettings {
     bootstrapEmail: readOptionalString(env.AUTH_BOOTSTRAP_EMAIL)?.toLowerCase() ?? null,
     signUpMode: readSignUpMode(env.AUTH_SIGNUP_MODE),
     setupToken: readSetupToken(env.AUTH_SETUP_TOKEN),
+    oauthResources: readOAuthResources(env.AUTH_OAUTH_RESOURCES),
   };
+}
+
+/**
+ * Bare origins only, so an app's audience is unambiguous. `http` only for localhost, the
+ * same rule the OAuth provider applies to redirect URIs.
+ */
+function readOAuthResources(value: unknown): string[] {
+  const list = readOptionalString(value);
+  if (list === null) return [];
+  const result: string[] = [];
+  for (const item of list.split(",")) {
+    const entry = item.trim();
+    if (entry === "") continue;
+    let url: URL;
+    try {
+      url = new URL(entry);
+    } catch {
+      throw new AuthSettingsError(`AUTH_OAUTH_RESOURCES entries must be origins, got "${entry}"`);
+    }
+    const local = url.hostname === "localhost" || url.hostname === "127.0.0.1";
+    if (
+      url.origin !== entry ||
+      (url.protocol !== "https:" && !(local && url.protocol === "http:"))
+    ) {
+      throw new AuthSettingsError(
+        `AUTH_OAUTH_RESOURCES entries must be https origins with no path, got "${entry}"`,
+      );
+    }
+    if (!result.includes(entry)) result.push(entry);
+  }
+  return result;
 }
 
 function readOptionalString(value: unknown): string | null {

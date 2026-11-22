@@ -1,4 +1,5 @@
 import { can, ErrorCode, type Principal } from "@kiffcollective/bouncer-core";
+import { createAccessTokenVerifier } from "./access-token.ts";
 import { resolveConfig, type KitConfig, type ResolvedKitConfig } from "./config.ts";
 import { findCredential } from "./credentials.ts";
 import { isSafeMethod, originAllowed } from "./csrf.ts";
@@ -35,11 +36,12 @@ export function createKit(config: KitConfig): Kit {
   const resolved = resolveConfig(config);
   // One result per Request object, so middleware and handler share a single auth call.
   const results = new WeakMap<Request, Promise<AuthResult>>();
+  const verifyAccessToken = createAccessTokenVerifier(resolved);
 
   function authenticate(request: Request): Promise<AuthResult> {
     let result = results.get(request);
     if (result === undefined) {
-      result = authenticateOnce(resolved, request);
+      result = authenticateOnce(resolved, verifyAccessToken, request);
       results.set(request, result);
     }
     return result;
@@ -68,7 +70,11 @@ export function createKit(config: KitConfig): Kit {
 }
 
 /** Applies the rules in SPEC 9. Every failure returns no principal (fail closed). */
-async function authenticateOnce(config: ResolvedKitConfig, request: Request): Promise<AuthResult> {
+async function authenticateOnce(
+  config: ResolvedKitConfig,
+  verifyAccessToken: (token: string) => Promise<AuthResult>,
+  request: Request,
+): Promise<AuthResult> {
   const credential = findCredential(request);
   if (credential === null) return { principal: null, error: null };
 
@@ -83,9 +89,9 @@ async function authenticateOnce(config: ResolvedKitConfig, request: Request): Pr
       // Browsers never attach an Authorization header on their own, so no origin check.
       return fetchPrincipal(config, { authorization: `Bearer ${credential.key}` }, "apiKey");
     case "bearer":
-      // Access tokens arrive in M4. Until then they fail, and never fall through to the
+      // Checked locally against the JWKS (D5). A failure never falls through to the
       // session cookie (SPEC 9, rule 2).
-      return { principal: null, error: ErrorCode.InvalidCredential };
+      return verifyAccessToken(credential.token);
   }
 }
 

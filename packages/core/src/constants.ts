@@ -15,6 +15,10 @@ export const Claim = {
   entitlements: "entitlements",
   /** Set by the auth server on client credentials tokens. Trusted only after verification. */
   machine: "bouncer_machine",
+  /** The user's display name (OIDC `name`), on user tokens only. */
+  name: "name",
+  /** The organization a user token acts for. */
+  orgId: "org_id",
 } as const;
 
 /**
@@ -28,3 +32,9 @@ export const SESSION_COOKIE = "better-auth.session_token";
  * outside `/api/auth`, which belongs to Better Auth.
  */
 export const PRINCIPAL_PATH = "/api/principal";
+
+/**
+ * Where the auth server publishes the keys that sign access tokens, relative to its
+ * origin. Better Auth's JWT plugin serves it under `/api/auth`.
+ */
+export const JWKS_PATH = "/api/auth/jwks";

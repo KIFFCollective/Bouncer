@@ -432,3 +432,10 @@ repo's `docs/SPEC.md`.
     literally, but bash expands `$` in them (`$$` becomes the shell's process id), so a
     script given those values sends a different password or token than the server reads.
     In Node, use `process.loadEnvFile(".env")`.
+20. **Void `withValidator` reads JSON only.** A native HTML form post
+    (`application/x-www-form-urlencoded`) gets `400 Invalid JSON body`. Read such forms
+    with `c.req.parseBody()` and validate them yourself (Void 1.4.0).
+21. **Node's `fetch` always sends `Sec-Fetch-Mode: cors`**, and overrides a value set by
+    the script. Better Auth's OAuth provider then answers redirects with
+    `{ redirect, url }` JSON instead of a 302. Smoke scripts must accept both; browsers
+    navigating get the 302.

@@ -52,6 +52,8 @@ jobs:
           {
             echo "AUTH_BOOTSTRAP_EMAIL=owner@example.com"
             echo "AUTH_SETUP_TOKEN=$token"
+            # demo-app, plus a second audience that smoke-m4 uses for a wrong-audience token.
+            echo "AUTH_OAUTH_RESOURCES=http://localhost:5181,http://localhost:5182"
           } > apps/auth-server/.env
           {
             echo "BOUNCER_AUTH_URL=http://localhost:5180"
@@ -68,6 +70,7 @@ jobs:
       - run: node apps/auth-server/scripts/smoke-m1.ts
       - run: node apps/demo-app/scripts/smoke-m2.ts
       - run: node apps/demo-app/scripts/smoke-m3.ts
+      - run: node apps/demo-app/scripts/smoke-m4.ts
 
       - name: Dev server logs
         if: failure()
