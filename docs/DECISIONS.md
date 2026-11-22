@@ -245,3 +245,5 @@ section 4.
   community one. It keeps no atproto session after the callback (D24), so it needs no
   session store or refresh lock, and it follows D18, D21 and D22. The DID is the
   `accountId`.
+- 2026-11-22: CI green on Better Auth `1.7.27` (operator checked), including the
+  `smoke-m4.ts` run. This completes the D8 checks for the raise and the M4 CI step.
