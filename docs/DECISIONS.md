@@ -202,3 +202,35 @@ section 4.
   stable release instead of Void's bundled version, so Bouncer does not fall behind
   Better Auth features. Possible because Void 1.4.0 declares `better-auth: ^1.7.11` and
   pnpm installs one copy, which Void uses too.
+- 2026-11-21: Better Auth and its plugins raised from `1.7.18` to `1.7.27`, the latest
+  stable release (D8). pnpm keeps one `better-auth` copy, used by Void too. `check` and
+  `test` pass; the CI smoke job covers the rest.
+- 2026-11-21: Checked in Better Auth `1.7.27` source (D19): outside identities fit the
+  `account` table, `providerId` as issuer and `accountId` as subject, so no custom table.
+  The table has no unique index on the pair; Better Auth checks it in code. M6 adds the
+  index.
+- 2026-11-21: Checked (D20): implicit linking by email is on by default. M6 sets
+  `account.accountLinking.disableImplicitLinking: true`. Explicit `linkSocial` refuses a
+  different email by default, so M6 sets `allowDifferentEmails: true`; that is safe only
+  with implicit linking off and a live session required (D22). It also requires the
+  provider to be trusted or to report a verified email, so enabled providers go in
+  `trustedProviders`.
+- 2026-11-21: Checked (D22): unlinking needs a fresh session and refuses the last account
+  unless `allowUnlinkingAll` is set (default false). Email/password is an account row
+  (`credential`), so it counts as a method.
+- 2026-11-21: Checked (D21): OAuth sign-up passes `databaseHooks.user.create.before`.
+  `signIn.social` takes `additionalData`, kept in the OAuth state and read with
+  `getOAuthState()`, which carries the invitation id.
+- 2026-11-21: Checked (D24): Better Auth stores upstream tokens in plain text by default
+  and has no option to skip them. M6 clears them in `databaseHooks.account.create.before`
+  and `update.before`; every account write in `internal-adapter` goes through those hooks.
+- 2026-11-21: Checked: Better Auth has no atproto, IndieAuth or Mastodon provider, and
+  `generic-oauth` has no DPoP or pushed authorization requests, both required by the
+  atproto OAuth spec. Its DPoP module is for checking incoming tokens only. Atmosphere
+  (S3) waits for an operator decision: atproto's client library or defer.
+- 2026-11-21: Checked the IndieAuth spec: `indieauth-metadata` discovery, PKCE required,
+  `me` and `iss` checks, strict profile URL rules. The issuer is the metadata `issuer`.
+- 2026-11-21: Checked the Mastodon docs: per-instance apps through the public
+  `POST /api/v1/apps`; PKCE and OAuth server metadata from 4.3.0, so Bouncer supports
+  4.3.0 and later; the account from `verify_credentials`, whose `id` is an opaque string
+  keyed with the instance host.

@@ -419,19 +419,8 @@ Open work is tracked in `docs/TODO.md`. The unverified claims are:
 - Worker service bindings for auth calls: docs not read.
 - (Settled in M0: install, dev, check, test, build and deploy all work in the pnpm
   workspace. See TECH_STACK 8.5.)
-- Outside identity linking (section 17), all from background knowledge, not current
-  docs:
-  - What Better Auth's `account` table and `account.accountLinking` options cover, and
-    whether they can express D18 to D21 (D19).
-  - Better Auth's default for automatic linking by email (D20).
-  - Whether Better Auth stores upstream access and refresh tokens by default, and how to
-    turn that off (D24).
-  - Better Auth support for atproto OAuth: handle to DID to PDS resolution, a `client_id`
-    that is a URL to a metadata document, and DPoP.
-  - The current IndieAuth spec's discovery rules.
-  - Mastodon dynamic app registration per instance.
-  - Whether Better Auth's latest stable release (D8) covers the needed linking and
-    provider features.
+- (Settled 2026-11-21: the outside identity linking VERIFY items. Results in section 17
+  "Checked facts" and `docs/DECISIONS.md`.)
 
 ## 17. Outside identity linking
 
@@ -447,13 +436,69 @@ that outside identity to an internal user, then mints the usual Bouncer credenti
 | Provider | Issuer | Subject | Notes |
 | -------- | ------ | ------- | ----- |
 | Google, GitHub (generic OAuth or OIDC) | The provider | The provider's user id | Any returned email is for display only, never a match key. Built first: it exercises the whole model with the least protocol risk |
-| Atmosphere (atproto OAuth) | The DID method | The DID, never the handle | Handles can change hands, so the handle is stored for display only and re-resolved. If Better Auth does not support atproto OAuth (section 16), defer; do not hand-roll the crypto without a decision |
-| IndieAuth | The user's authorization endpoint, as discovered | The canonical profile URL | A domain can change owner, so a URL is a weaker long-term key. Link only by explicit user action. Show the URL on the account page and allow revoking |
-| Mastodon | The user's instance domain | The account id on that instance | Instances are arbitrary and each needs its own app registration. Lowest priority. Consider an instance allowlist |
+| Atmosphere (atproto OAuth) | The authorization server the DID resolves to | The DID, never the handle | Handles can change hands, so the handle is stored for display only and re-resolved. Better Auth does not support atproto OAuth (checked facts below), so S3 is blocked until the operator decides how |
+| IndieAuth | The `issuer` from the discovered `indieauth-metadata` | The canonical profile URL (`me`) | A domain can change owner, so a URL is a weaker long-term key. Link only by explicit user action. Show the URL on the account page and allow revoking. Domains are allowlisted (D28) |
+| Mastodon | The user's instance host | The account `id` from `verify_credentials` | Instances are arbitrary and each needs its own app registration. Lowest priority. Instances are allowlisted (D28) |
 
 Threat note: for IndieAuth and Mastodon anyone can run an issuer, so the identity string
 is attacker-controllable. These providers only ever match an already linked identity or
 redeem an invitation. They never create or merge accounts on their own (D18, D21).
+
+### Checked facts
+
+Checked 2026-11-21 against Better Auth `1.7.27` source and the official atproto, IndieAuth
+and Mastodon docs. Details in `docs/DECISIONS.md`.
+
+Better Auth (D19 to D21, D24):
+
+- Linked identities are rows in Better Auth's `account` table, keyed by `providerId` and
+  `accountId`. `providerId` holds the issuer and `accountId` the subject (D18). No custom
+  table is needed. The pair is checked in code before a link, but the table has no
+  unique index on it, so M6 adds one.
+- Email/password sign-in is also an `account` row (`providerId: "credential"`), so
+  "sign-in methods" (D22, D26) means `account` rows.
+- Implicit linking by email is on by default (`account.accountLinking.enabled` defaults
+  to true): an OAuth sign-in whose verified email matches a user links to that user.
+  Bouncer sets `disableImplicitLinking: true` (D20).
+- Explicit linking (`linkSocial`) needs a session that is still live when the provider
+  returns, but by default refuses an outside identity whose email differs from the
+  user's, and refuses providers that are neither in `trustedProviders` nor report a
+  verified email. Bouncer sets `allowDifferentEmails: true`, which is safe only because
+  implicit linking is off and linking needs a live session (D22), and lists the enabled
+  providers in `trustedProviders`, which then only affects explicit linking.
+- Unlinking needs a fresh session and refuses the last account by default
+  (`allowUnlinkingAll: false`). That is the D22 last-method guard. D26 (two methods for
+  some roles) and the audit entries are Bouncer code.
+- A new user from an OAuth sign-in passes through `databaseHooks.user.create.before`, so
+  the invite-only rule still applies (D21). `signIn.social` carries `additionalData`
+  through the OAuth state, readable with `getOAuthState()`, which is how the invitation
+  id reaches the hook. The hook must not take `emailVerified` from the provider (D21).
+- Upstream tokens are stored in plain text by default, with no option to skip storing
+  them. Bouncer clears `accessToken`, `refreshToken` and `idToken` in
+  `databaseHooks.account.create.before` and `update.before`, which every account write
+  goes through (D24). `encryptOAuthTokens` is the fallback if a feature ever needs them.
+- Google and GitHub are built-in providers. The `generic-oauth` plugin covers other
+  OAuth 2 and OIDC providers, with PKCE and a custom `getUserInfo`, but has no DPoP and no
+  pushed authorization requests.
+
+Outside providers:
+
+- atproto: clients must use DPoP with server nonces, pushed authorization requests and
+  PKCE (S256), and the `client_id` is an https URL serving the client metadata. After the
+  token response the client must re-resolve the `sub` DID and check that it maps back to
+  the same authorization server. Better Auth cannot do this. The options are atproto's
+  own client library (a new dependency, needs approval) or deferring S3.
+- IndieAuth: discovery reads `rel="indieauth-metadata"` (Link header first, then HTML),
+  falling back to the older `authorization_endpoint` rel. PKCE is required. The
+  `client_id` is a URL. The returned `me` must declare the same authorization server, and
+  `iss` must match the metadata issuer. Profile URLs have strict canonical rules (http or
+  https, a path, no port, fragment, userinfo or IP address). `generic-oauth` with a custom
+  discovery step and `getUserInfo` looks feasible, to be proven in S4.
+- Mastodon: each instance needs its own app, created at runtime with the public
+  `POST /api/v1/apps` (not RFC 7591). PKCE and `/.well-known/oauth-authorization-server`
+  arrive in Mastodon 4.3.0, so Bouncer supports 4.3.0 and later only. The account comes
+  from `GET /api/v1/accounts/verify_credentials` (scope `profile`). Its `id` is an opaque
+  string with no stated global uniqueness, so the key is (instance host, id) (D18).
 
 ### Flows
 
