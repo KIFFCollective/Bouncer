@@ -6,6 +6,9 @@ Bearer token into the same `Principal`, then asks `can()`.
 
 Status: pre-release. Nothing is published yet.
 
+![alt text](image.png)
+
+
 ## Packages
 
 | Package                        | What it is                                       |
