@@ -189,3 +189,16 @@ section 4.
 - 2026-11-13: Consent is asked again when a client requests a different resource. Web
   clients need `https` redirect URIs on a real host; `localhost` and `127.0.0.1` are
   refused for them.
+- 2026-11-21: Outside identity linking added to SPEC as proposed D17 to D25 and section
+  17, with milestone M6 (proposed). The operator confirmed the concept; the decisions,
+  provider details and milestone are not confirmed. Its VERIFY items are listed in SPEC
+  16 and not yet checked.
+- 2026-11-21: Operator confirmed D17 to D25 and put M6 (outside identity linking) in v1.
+  Answers to SPEC 17's open questions became D25 (audit log only, no session field), D26
+  (some roles, starting with organization owner, need two or more sign-in methods), D27
+  (an invited person with an existing account can accept and link) and D28 (allowlist
+  for Mastodon instances and IndieAuth domains, empty by default).
+- 2026-11-21: D8 changed by the operator: Better Auth and its plugins track the latest
+  stable release instead of Void's bundled version, so Bouncer does not fall behind
+  Better Auth features. Possible because Void 1.4.0 declares `better-auth: ^1.7.11` and
+  pnpm installs one copy, which Void uses too.

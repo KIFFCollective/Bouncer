@@ -179,8 +179,9 @@ other company apps, use module 8.7 instead and do not add this module.
 - `auth.ts` with `defineAuth`. Native Void apps only. Spread `defaults` explicitly; Void
   does not deep merge.
 - Plugin tables must appear in `void db generate` output.
-- Plugin versions must match the Better Auth version Void bundles (`1.7.12` at
-  Void 1.4.0; Void requires `^1.7.11`).
+- Better Auth and its plugins share one exact version. Bouncer tracks the latest stable
+  release (SPEC D8), as long as Void's range accepts it (Void 1.4.0 requires
+  `^1.7.11`), so pnpm keeps one copy that Void also uses.
 - Closed sign-up (single-owner or invite-only apps): a
   `databaseHooks.user.create.before` hook that throws `APIError` when the new user is
   not allowed (a user already exists, or no invite matches). It covers every sign-up

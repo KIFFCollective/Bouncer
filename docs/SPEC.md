@@ -1,7 +1,7 @@
 # Bouncer Spec
 
-Status: v0.8, 2026-11-13. Decisions confirmed; M0 to M3 done, M4 code done (see
-`docs/roadmap/v1.md`).
+Status: v0.9, 2026-11-21. Decisions confirmed, including D17 to D28 (outside identity
+linking, section 17). M0 to M3 done, M4 code done (see `docs/roadmap/v1.md`).
 
 ## 1. Purpose
 
@@ -46,6 +46,21 @@ Non-goals for v1:
   nothing is tested or documented for them.
 - Replacing or forking Better Auth.
 
+Outside identity linking (section 17, D17 to D28, milestone M6):
+
+Goals:
+
+- A user can sign in with any enabled outside provider they have linked.
+- A user can link several outside identities to one Bouncer user.
+- Outside identity never grants roles, permissions, org membership or entitlements.
+
+Non-goals:
+
+- Bouncer acting as an identity provider for outside networks (publishing a DID, acting
+  as a fediverse server).
+- Trusting any outside provider's claims about roles, groups or admin status.
+- Changing `verify()`, `can()`, `Principal`, or the credential formats.
+
 ## 3. Principles
 
 The principles in `docs/TECH_STACK.md` section 2 apply in full. Two are worth repeating
@@ -77,7 +92,7 @@ All decisions below were confirmed by the operator on 2026-11-07. Each has a lin
 | D5  | v1 accepts JWT access tokens only, no opaque tokens                                                      | Verify locally against the JWKS                                                                                       | Claims are frozen until expiry, so keep lifetimes short                                                                                                               |
 | D6  | Apps are Void native apps. Login, consent and key pages are server-rendered Svelte 5 Void pages          | No React (author preference). Matches the standard stack. Void routes run on Hono, which answers the old Hono question | Svelte files are not type-checked under TypeScript 7 (TECH_STACK trap 9.4), so page logic lives in `.ts` files                                                         |
 | D7  | One pnpm workspace holds every package and app                                                           | pnpm workspaces make cross-package links and per-package scripts simple                                               | Differs from the npm default in TECH_STACK. Covered by TECH_STACK module 8.5                                                                                          |
-| D8  | The Better Auth version is the one Void bundles (`1.7.12` at Void `1.4.0`)                               | Void configures Better Auth, and plugin versions must match its copy (TECH_STACK 8.1)                                 | We cannot take a Better Auth fix before Void ships it. Revisit if a needed OAuth provider fix is blocked                                                              |
+| D8  | Better Auth and its plugins track the latest stable Better Auth release, all on one exact version. Raise it whenever a newer stable release exists | Bouncer must not fall behind Better Auth features. Void declares a range (`^1.7.11` at Void `1.4.0`), so pnpm gives Void the same copy | A release outside Void's range needs a Void upgrade first. Each raise is checked with `check`, `test` and the smoke scripts. Changed by the operator 2026-11-21 |
 | D9  | `kit` depends only on `jose`. Hono is an optional peer dependency used by `requirePermission`            | Small Worker bundles. Apps that only use page loaders do not need the middleware                                      | No `zod` in `kit`: config is checked with plain code so `kit` does not force a `zod` version on apps. This is a simplicity versus consistency tradeoff with TECH_STACK |
 | D10 | `auth-server` uses Better Auth's OAuth provider plugin, not the `mcp()` plugin                           | This server is a general OAuth provider for many apps. Overrides TECH_STACK 8.2, which is for one app serving MCP      | VERIFY the plugin works through Void's `defineAuth`. The OIDC provider plugin is deprecated and not used                                                               |
 | D11 | CI runs `demo-app` against a locally started `auth-server` on each change                                | The examples are the integration tests. Overrides the TECH_STACK rule that smoke scripts never run in CI               | Slower CI. VERIFY that both apps start under `vp dev` in CI and share cookies on `localhost`                                                                          |
@@ -87,6 +102,27 @@ All decisions below were confirmed by the operator on 2026-11-07. Each has a lin
 | D15 | M0 deploys to `workers.dev`. A custom domain is in place before M1                                       | M0 has no cookies, so it needs no domain. Shared cookies cannot use `workers.dev` (it is on the Public Suffix List)    | M1 is blocked until the operator provides the domain                                                                                                                  |
 | D16 | API keys are sent as `Authorization: Bearer <key>`, like access tokens. Keys start with `bnc_`            | `Bearer` is the standard scheme (RFC 6750); `x-api-key` is only a convention. One header for every explicit credential | The prefix is part of the contract: changing it breaks issued keys. A request cannot carry a key and an access token at once. Confirmed by the operator 2026-11-12     |
 
+### Outside identity linking decisions
+
+From the operator's research on outside identity linking (section 17). D17 to D25
+confirmed by the operator 2026-11-21; D26 to D28 are the operator's answers to the open
+questions, the same day.
+
+| ID  | Decision | Why | Cost or revisit when |
+| --- | -------- | --- | -------------------- |
+| D17 | Bouncer is the sole issuer. Outside providers authenticate only. No upstream claim feeds `roles`, `permissions`, `orgId`, `entitlements` or `groups` | Keeps one authority over membership and RBAC (D3, D4) | None expected |
+| D18 | Link on the provider's stable subject plus issuer, never on email. The unique key is (issuer, subject) | Email matching is the classic account takeover path. Open providers (IndieAuth, Mastodon) let anyone run an issuer, so the subject alone is not unique | Needs a per-provider definition of issuer and subject (section 17) |
+| D19 | Use Better Auth's own account and account linking support before adding any custom table | Lego blocks (section 3). VERIFY what its `account` table and `account.accountLinking` options cover | Add a custom linked identity table only if Better Auth cannot express D18 to D21 |
+| D20 | Automatic linking by email is disabled for every provider, set explicitly | See D18. VERIFY the Better Auth default | None |
+| D21 | An unknown outside identity never creates a user by itself. Sign-up stays closed (the `databaseHooks.user.create.before` rule). A first login is accepted only with a valid invitation id, which creates the user and links the identity in one step. Otherwise it is rejected | Keeps invite-only intact. The invitation id, not any upstream email, is the proof | Outside identities do not prove the invited email, so they never mark it verified |
+| D22 | Adding a link needs a live Bouncer session plus a fresh proof from the outside provider in the same flow. Removing the user's last way to sign in is refused. Both write audit entries | Stops a stray session or a hijacked upstream account from quietly adding or removing methods | None |
+| D23 | Providers are explicit config, none enabled by default. Each has an id, type, enabled flag and mode (sign-in, link, or both). Secrets go through `env.ts` and `void secret put` | Fail closed (section 3) | None |
+| D24 | Upstream access and refresh tokens are not stored unless a concrete feature needs them | Smaller breach impact. Bouncer only needs the identity proof. VERIFY whether Better Auth stores them by default and turn that off | Revisit if an app must call an upstream API for the user |
+| D25 | The login method is recorded in the audit log only, not in `Principal` or the session | `Principal` stays minimal (section 10). The operator judged the audit log enough | Revisit if an app needs method-based decisions |
+| D26 | Some roles need two or more sign-in methods on the account. Organization owner is the first | An owner account with one method is one lost or hijacked method away from losing or leaking the organization | Which roles, what counts as a method, and what happens to existing single-method owners are settled in M6 S2 |
+| D27 | An invitation can be accepted by a person who already has an account: signed in, they redeem it, and may link a new outside identity in the same flow under D22 | Otherwise an invited person with an account would need a second account | The invitation still never matches on email from an outside provider (D18, D21) |
+| D28 | Mastodon instances and IndieAuth domains are allowlisted. The list is empty by default | Anyone can run these issuers (section 17 threat note), so fail closed | The operator maintains the list. Revisit if open sign-in is wanted |
+
 ## 5. Architecture
 
 ```
@@ -95,6 +131,22 @@ All decisions below were confirmed by the operator on 2026-11-07. Each has a lin
  external client (Bearer JWT) +          |                       (Void + Better Auth + D1)
                                          v
                        can(principal, resource, action)
+```
+
+Planned (section 17, M6): an outside provider tier in front of auth, for login only.
+Outside providers answer "who is this?"; only auth answers "are they ours, and what may
+they do?". Apps and the kit never see which door was used.
+
+```
+ outside providers (planned, login only)
+ OAuth sites | Atmosphere | IndieAuth | Mastodon
+        |
+        v
+ auth.company.com: linked identities -> membership and RBAC -> credential minting
+        |                       |                       |
+   session cookie          API key (bnc_)          OAuth JWT
+        v                       v                       v
+ apps (kit verify, then can()); apps call back to auth for sessions and keys
 ```
 
 Auth mints three credential types. Apps never mint credentials and never store
@@ -200,6 +252,10 @@ auth-server (template):
   administrator signs up once with a setup token (`AUTH_SETUP_TOKEN`) instead.
 - `client_credentials` disabled until an admin assigns scopes.
 - Secrets through `env.ts` and `void secret put`.
+- Planned (section 17, M6): an outside provider registry (D23) with allowlists (D28),
+  sign-in with a linked identity, invitation redemption with an outside identity (D21,
+  D27), and an account page section to link and unlink identities, with audit entries
+  (D22) and the two-method rule for some roles (D26).
 
 demo-app:
 
@@ -314,6 +370,8 @@ so a logged-out user cannot pass.
 - Audit trail for key create and revoke, and role changes. Evaluate the community audit
   log plugin.
 - Secret rotation using Better Auth's versioned secrets.
+- Planned (section 17, M6): audit entries for identity link and unlink, rate limits on
+  outside login endpoints, and outside provider tokens never logged.
 - Published packages are part of every consuming app's attack surface. Releases come
   from CI only, never from a laptop.
 
@@ -331,7 +389,7 @@ so a logged-out user cannot pass.
 
 - Semantic Versioning. First release `0.1.0`.
 - `core`, `kit` and the `auth-server` template release in lockstep, with one git tag.
-- `better-auth` follows Void (D8).
+- `better-auth` tracks its latest stable release, within Void's range (D8).
 - Inside this repo, packages are linked with `workspace:*`. Other apps install the
   published packages from npm (D12). `publishConfig` sets `access: "public"` and points
   `exports` at the built `dist/` (TECH_STACK 8.6).
@@ -349,7 +407,9 @@ Milestones M0 to M5 live in `docs/roadmap/v1.md`. Later work, not v1:
 - Per-object permissions: policy engine behind an AuthZEN-style interface.
 - Continuous access evaluation (CAEP) for faster revocation.
 - Rich Authorization Requests, DPoP.
-- Backup identity paths (outage handling for auth).
+- Backup identity paths (outage handling for auth). Related to section 17: two linked
+  sign-in methods per user is the simplest recovery story for a lost method, though not
+  for an auth server outage.
 - A stable `1.0.0` API.
 
 ## 16. Open questions and unverified claims
@@ -359,3 +419,73 @@ Open work is tracked in `docs/TODO.md`. The unverified claims are:
 - Worker service bindings for auth calls: docs not read.
 - (Settled in M0: install, dev, check, test, build and deploy all work in the pnpm
   workspace. See TECH_STACK 8.5.)
+- Outside identity linking (section 17), all from background knowledge, not current
+  docs:
+  - What Better Auth's `account` table and `account.accountLinking` options cover, and
+    whether they can express D18 to D21 (D19).
+  - Better Auth's default for automatic linking by email (D20).
+  - Whether Better Auth stores upstream access and refresh tokens by default, and how to
+    turn that off (D24).
+  - Better Auth support for atproto OAuth: handle to DID to PDS resolution, a `client_id`
+    that is a URL to a metadata document, and DPoP.
+  - The current IndieAuth spec's discovery rules.
+  - Mastodon dynamic app registration per instance.
+  - Whether Better Auth's latest stable release (D8) covers the needed linking and
+    provider features.
+
+## 17. Outside identity linking
+
+Status: confirmed 2026-11-21 (D17 to D28), milestone M6 in v1. Nothing here changes
+`verify()`, `can()`, `Principal` or the credential formats.
+
+Bouncer stays the only issuer. A person may prove who they are with an outside identity
+(an OAuth site, an Atmosphere account, an IndieAuth URL, a Mastodon account). Bouncer maps
+that outside identity to an internal user, then mints the usual Bouncer credentials.
+
+### Provider types
+
+| Provider | Issuer | Subject | Notes |
+| -------- | ------ | ------- | ----- |
+| Google, GitHub (generic OAuth or OIDC) | The provider | The provider's user id | Any returned email is for display only, never a match key. Built first: it exercises the whole model with the least protocol risk |
+| Atmosphere (atproto OAuth) | The DID method | The DID, never the handle | Handles can change hands, so the handle is stored for display only and re-resolved. If Better Auth does not support atproto OAuth (section 16), defer; do not hand-roll the crypto without a decision |
+| IndieAuth | The user's authorization endpoint, as discovered | The canonical profile URL | A domain can change owner, so a URL is a weaker long-term key. Link only by explicit user action. Show the URL on the account page and allow revoking |
+| Mastodon | The user's instance domain | The account id on that instance | Instances are arbitrary and each needs its own app registration. Lowest priority. Consider an instance allowlist |
+
+Threat note: for IndieAuth and Mastodon anyone can run an issuer, so the identity string
+is attacker-controllable. These providers only ever match an already linked identity or
+redeem an invitation. They never create or merge accounts on their own (D18, D21).
+
+### Flows
+
+1. Sign in with a linked identity: outside proof, look up (issuer, subject), open a
+   normal Bouncer session. An unknown identity goes to flow 2 or is rejected.
+2. First login with an invitation: outside proof plus a valid invitation id; create the
+   user, link the identity, consume the invitation, open a session. Without an
+   invitation, reject with a generic error that does not reveal whether the identity
+   exists.
+3. Link another identity: needs a live session and a fresh outside proof (D22). Audit
+   entry.
+4. Unlink: needs a live session and at least one remaining sign-in method (D22), or two
+   for roles that require it (D26). Audit entry.
+5. Accept an invitation with an existing account: signed in, redeem the invitation; an
+   outside identity may be linked in the same flow under flow 3 (D27).
+
+### Tests
+
+- Unit: (issuer, subject) uniqueness, the last-method guard, invitation redemption,
+  refusal to match on email, upstream claims never reaching `Principal`.
+- Smoke: a mocked provider logs in, links and unlinks, and a second provider cannot take
+  over the first user's account by sharing an email address.
+- Tests never call real outside providers (section 13).
+
+### Answered questions
+
+Answered by the operator 2026-11-21:
+
+1. The audit log is enough; the session does not record the login method (D25).
+2. Yes, some roles need two or more sign-in methods, starting with organization owner
+   (D26).
+3. Yes, an invited person with an existing account can accept and link (D27).
+4. Start with an allowlist of Mastodon instances and IndieAuth domains (D28).
+5. D8 now tracks Better Auth's latest stable release, so Bouncer is no longer held to
+   Void's copy.

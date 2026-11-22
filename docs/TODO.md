@@ -28,6 +28,11 @@ Open work. **[Agent]** items a coding agent can do. **[Operator]** items need th
       bootstrap administrator exists, so it unlocks nothing.
 - [ ] **[Operator]** Later: choose an email provider (for example Cloudflare Email or
       Resend) so invitations and email verification can be sent (DECISIONS 2026-11-08).
+- [x] **[Operator]** Outside identity linking (SPEC 17): confirm or change proposed
+      decisions D17 to D25, answer the open questions in SPEC 17, and say whether M6 is
+      part of v1. All confirmed; M6 is in v1 (D26 to D28 from the answers).
+- [ ] **[Operator]** Before M6 S4: the allowlist of Mastodon instances and IndieAuth
+      domains (D28).
 - [ ] **[Operator]** Later: add an npm automation token for `@kiffcollective` to CI
       secrets before the first release (D12).
 
@@ -74,6 +79,11 @@ VERIFY items. Each one gets a `docs/DECISIONS.md` line when checked.
       several organizations with none active gets a token with no role permissions.
 - [x] **[Agent]** Both apps start under `vp dev` in CI and share cookies on `localhost`
       (D11). Verified on Windows and in CI (Linux).
+- [ ] **[Agent]** Outside identity linking (SPEC 16, 17): check each VERIFY item against
+      current Better Auth, atproto, IndieAuth and Mastodon docs before M6 starts: account
+      linking coverage (D19), the email auto-link default (D20), upstream token storage
+      (D24), atproto OAuth support, IndieAuth discovery, Mastodon app registration, and
+      whether the latest Better Auth covers it (D8).
 - [ ] **[Agent]** File the two Void issues in `docs/ISSUES.md` upstream, with the
       operator's go-ahead.
 - [ ] **[Agent]** Read the Worker service binding docs for the kit's custom fetcher.
