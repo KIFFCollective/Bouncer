@@ -31,9 +31,10 @@ Open work. **[Agent]** items a coding agent can do. **[Operator]** items need th
 - [x] **[Operator]** Outside identity linking (SPEC 17): confirm or change proposed
       decisions D17 to D25, answer the open questions in SPEC 17, and say whether M6 is
       part of v1. All confirmed; M6 is in v1 (D26 to D28 from the answers).
-- [ ] **[Operator]** Before M6 S3: Better Auth cannot do atproto OAuth (DPoP, pushed
+- [x] **[Operator]** Before M6 S3: Better Auth cannot do atproto OAuth (DPoP, pushed
       authorization requests). Approve atproto's own OAuth client library as a new
-      dependency, or defer Atmosphere past v1.
+      dependency, or defer Atmosphere past v1. Approved `@atcute/oauth-node-client`
+      (2026-11-21), which runs on Workers.
 - [ ] **[Operator]** Before M6 S4: the allowlist of Mastodon instances and IndieAuth
       domains (D28).
 - [ ] **[Operator]** Later: add an npm automation token for `@kiffcollective` to CI
@@ -92,6 +93,12 @@ VERIFY items. Each one gets a `docs/DECISIONS.md` line when checked.
 - [ ] **[Agent]** M6: add a unique index on `account (providerId, accountId)`. Better
       Auth checks the pair in code only (D18). Check that Void's schema generation keeps
       it.
+- [ ] **[Agent]** M6 S3: prove the atproto callback (token exchange, `sub` re-resolved
+      to the same authorization server) on Workers. The 2026-11-21 spike stopped at the
+      authorization redirect, because the callback needs a person to sign in.
+- [ ] **[Agent]** After M6 S3 works: offer the atproto plugin to the Better Auth
+      ecosystem (PR better-auth/better-auth#9565 is Node-only), with the operator's
+      go-ahead.
 - [ ] **[Agent]** On each session: check npm for a newer stable `better-auth` and raise
       it with its plugins (D8).
 - [ ] **[Agent]** File the two Void issues in `docs/ISSUES.md` upstream, with the

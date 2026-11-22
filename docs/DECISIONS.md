@@ -234,3 +234,14 @@ section 4.
   `POST /api/v1/apps`; PKCE and OAuth server metadata from 4.3.0, so Bouncer supports
   4.3.0 and later; the account from `verify_credentials`, whose `id` is an opaque string
   keyed with the instance host.
+- 2026-11-21: Atmosphere (M6 S3) uses `@atcute/oauth-node-client` (operator approved),
+  not `@atproto/oauth-client-node`, which is Node-only. A spike outside the repo ran it
+  under `workerd`, with and without `nodejs_compat`: handle to DID to PDS, the pushed
+  authorization request with DPoP and PKCE against bsky.social, and confidential client
+  key generation all worked. The callback is still unproven. Upstream PR
+  better-auth/better-auth#9565 adds an atproto plugin but is open since May 2026 and says
+  it does not support Workers.
+- 2026-11-21: Bouncer writes its own login-only atproto plugin instead of using a
+  community one. It keeps no atproto session after the callback (D24), so it needs no
+  session store or refresh lock, and it follows D18, D21 and D22. The DID is the
+  `accountId`.

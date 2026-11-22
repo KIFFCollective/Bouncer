@@ -436,7 +436,7 @@ that outside identity to an internal user, then mints the usual Bouncer credenti
 | Provider | Issuer | Subject | Notes |
 | -------- | ------ | ------- | ----- |
 | Google, GitHub (generic OAuth or OIDC) | The provider | The provider's user id | Any returned email is for display only, never a match key. Built first: it exercises the whole model with the least protocol risk |
-| Atmosphere (atproto OAuth) | The authorization server the DID resolves to | The DID, never the handle | Handles can change hands, so the handle is stored for display only and re-resolved. Better Auth does not support atproto OAuth (checked facts below), so S3 is blocked until the operator decides how |
+| Atmosphere (atproto OAuth) | The authorization server the DID resolves to | The DID, never the handle | Handles can change hands, so the handle is stored for display only and re-resolved. Better Auth does not support atproto OAuth, so S3 builds a small login-only Better Auth plugin on `@atcute/oauth-node-client` (checked facts below) |
 | IndieAuth | The `issuer` from the discovered `indieauth-metadata` | The canonical profile URL (`me`) | A domain can change owner, so a URL is a weaker long-term key. Link only by explicit user action. Show the URL on the account page and allow revoking. Domains are allowlisted (D28) |
 | Mastodon | The user's instance host | The account `id` from `verify_credentials` | Instances are arbitrary and each needs its own app registration. Lowest priority. Instances are allowlisted (D28) |
 
@@ -486,8 +486,20 @@ Outside providers:
 - atproto: clients must use DPoP with server nonces, pushed authorization requests and
   PKCE (S256), and the `client_id` is an https URL serving the client metadata. After the
   token response the client must re-resolve the `sub` DID and check that it maps back to
-  the same authorization server. Better Auth cannot do this. The options are atproto's
-  own client library (a new dependency, needs approval) or deferring S3.
+  the same authorization server. Better Auth cannot do this.
+- atproto on Workers (spike 2026-11-21, outside this repo): `@atcute/oauth-node-client`
+  `2.1.0` with `@atcute/identity-resolver` ran under `workerd` (`wrangler dev`), with and
+  without `nodejs_compat`. Against bsky.social it resolved a handle to its DID and PDS
+  (DNS over HTTPS plus PLC), and completed the pushed authorization request with DPoP
+  and PKCE as a loopback public client. It also generated an ES256 key and
+  `private_key_jwt` metadata for a confidential client. The callback (token exchange and
+  `sub` check) was not run, because it needs a person to sign in. The Node-only official
+  client (`@atproto/oauth-client-node`) is not used.
+- atproto plugin shape: Bouncer only needs the identity proof, so the plugin keeps no
+  atproto session after the callback: no refresh tokens, no session store and no refresh
+  lock (D24). The OAuth state store (about ten minutes) lives in D1. Existing community
+  plugins do not follow D21, D22 and D24, so Bouncer writes its own and may offer it
+  upstream once it works.
 - IndieAuth: discovery reads `rel="indieauth-metadata"` (Link header first, then HTML),
   falling back to the older `authorization_endpoint` rel. PKCE is required. The
   `client_id` is a URL. The returned `me` must declare the same authorization server, and
