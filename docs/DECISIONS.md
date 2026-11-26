@@ -247,3 +247,4 @@ section 4.
   `accountId`.
 - 2026-11-22: CI green on Better Auth `1.7.27` (operator checked), including the
   `smoke-m4.ts` run. This completes the D8 checks for the raise and the M4 CI step.
+- 2026-11-26: Dropped `Temporal` from the stack; we do not need it.
