@@ -170,7 +170,7 @@ one exact version (TECH_STACK 8.1).
 | Auth            | n/a                                                         | `auth-server`: TECH_STACK 8.1. `demo-app`: TECH_STACK 8.7     |
 | Deploy          | published to npm (D12, section 14)                          | `void deploy` from the app folder, each with `void.lock.json` |
 
-Parts of TECH_STACK that do not apply: Temporal and UUID v7 (Better Auth generates its
+Parts of TECH_STACK that do not apply: UUID v7 (Better Auth generates its
 own IDs; `jose` checks token times), storage, crons, queues, sandboxes, and the MCP
 server module (except the `.well-known` passthrough, see 11).
 
