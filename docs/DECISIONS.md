@@ -248,3 +248,10 @@ section 4.
 - 2026-11-22: CI green on Better Auth `1.7.27` (operator checked), including the
   `smoke-m4.ts` run. This completes the D8 checks for the raise and the M4 CI step.
 - 2026-11-26: Dropped `Temporal` from the stack; we do not need it.
+- 2026-12-01: Better Auth and its plugins raised from `1.7.27` to `1.7.29`, the latest
+  stable (D8; Void `1.4.0` declares `^1.7.11`). `check`, `test` and all four smoke
+  scripts pass against local dev. The `1.7.29` "action required" notes
+  (`createVerificationValue` and `updateVerificationByIdentifier` may return `null`) do
+  not touch current code; the M6 S3 atproto plugin must handle `null` if it uses them.
+- 2026-12-01: M4 deployed by the operator. Both discovery documents and the JWKS answer
+  on auth.kiff.website, with `demo:read` and `demo:write` in `scopes_supported`.

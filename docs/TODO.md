@@ -21,7 +21,7 @@ Open work. **[Agent]** items a coding agent can do. **[Operator]** items need th
 - [x] **[Operator]** Push to GitHub and check the new CI `smoke` job.
 - [x] **[Operator]** Deploy M3: `pnpm run deploy` in `apps/auth-server` (applies the
       `apikey` and `audit_event` migration), then in `apps/demo-app`. No new secrets.
-- [ ] **[Operator]** Deploy M4: `void secret put AUTH_OAUTH_RESOURCES=https://demo.kiff.website`
+- [x] **[Operator]** Deploy M4: `void secret put AUTH_OAUTH_RESOURCES=https://demo.kiff.website`
       and `pnpm run deploy` in `apps/auth-server` (applies the OAuth migration), then
       `pnpm run deploy` in `apps/demo-app`.
 - [ ] **[Operator]** Later: remove the `AUTH_SETUP_TOKEN` secret from `auth-server`. The
@@ -89,7 +89,8 @@ VERIFY items. Each one gets a `docs/DECISIONS.md` line when checked.
       (D24), atproto OAuth support, IndieAuth discovery, Mastodon app registration, and
       whether the latest Better Auth covers it (D8). Results in SPEC 17 "Checked facts".
 - [x] **[Agent]** Raise Better Auth and its plugins to the latest stable release (D8):
-      `1.7.18` to `1.7.27`. `check` and `test` pass; CI runs the smoke scripts.
+      `1.7.18` to `1.7.27`, then `1.7.29` (2026-12-01). `check`, `test` and the smoke
+      scripts pass.
 - [ ] **[Agent]** M6: add a unique index on `account (providerId, accountId)`. Better
       Auth checks the pair in code only (D18). Check that Void's schema generation keeps
       it.

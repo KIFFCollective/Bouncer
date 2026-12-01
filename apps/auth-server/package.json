@@ -16,11 +16,11 @@
     "postinstall": "node scripts/ensure-void-tsconfig.mjs && void prepare"
   },
   "dependencies": {
-    "@better-auth/api-key": "1.7.27",
-    "@better-auth/oauth-provider": "1.7.27",
+    "@better-auth/api-key": "1.7.29",
+    "@better-auth/oauth-provider": "1.7.29",
     "@kiffcollective/bouncer-core": "workspace:*",
     "@void/svelte": "1.4.0",
-    "better-auth": "1.7.27",
+    "better-auth": "1.7.29",
     "svelte": "5.57.2",
     "void": "1.4.0",
     "zod": "4.6.7"
