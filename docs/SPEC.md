@@ -1,7 +1,8 @@
 # Bouncer Spec
 
-Status: v0.9, 2026-11-21. Decisions confirmed, including D17 to D28 (outside identity
-linking, section 17). M0 to M3 done, M4 code done (see `docs/roadmap/v1.md`).
+Status: v0.9, 2026-12-01. Decisions confirmed, including D17 to D28 (outside identity
+linking, section 17). M0 to M4 done except M4's live token check, M6 S1 code done (see
+`docs/roadmap/v1.md`).
 
 ## 1. Purpose
 
@@ -471,8 +472,11 @@ Better Auth (D19 to D21, D24):
   some roles) and the audit entries are Bouncer code.
 - A new user from an OAuth sign-in passes through `databaseHooks.user.create.before`, so
   the invite-only rule still applies (D21). `signIn.social` carries `additionalData`
-  through the OAuth state, readable with `getOAuthState()`, which is how the invitation
-  id reaches the hook. The hook must not take `emailVerified` from the provider (D21).
+  through the OAuth state, readable with `getOAuthState()`, but under Void that read
+  null in the hook (2026-12-01), so the invitation id reaches the hook in a short-lived
+  cookie instead. The hook must not take `emailVerified` from the provider (D21).
+- Better Auth looks up an unknown outside identity by email before creating a user. S1
+  maps every provider's email to a placeholder, so that lookup never matches (D18, D20).
 - Upstream tokens are stored in plain text by default, with no option to skip storing
   them. Bouncer clears `accessToken`, `refreshToken` and `idToken` in
   `databaseHooks.account.create.before` and `update.before`, which every account write

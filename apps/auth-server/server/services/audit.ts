@@ -5,7 +5,7 @@
 import { db, desc, eq, inArray, or } from "void/db";
 import { auditEvent } from "../../db/schema.ts";
 
-export type AuditAction = "api_key.create" | "api_key.revoke";
+export type AuditAction = "api_key.create" | "api_key.revoke" | "identity.link";
 
 export interface AuditEntry {
   readonly action: AuditAction;

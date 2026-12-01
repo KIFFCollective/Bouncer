@@ -95,13 +95,22 @@ export async function getAccountOverview(
   auth: BouncerAuth,
   headers: Headers,
   user: { id: string; name: string; email: string; emailVerified: boolean },
+  linkedInvitationId: string | null = null,
 ): Promise<AccountOverview> {
-  const [organizations, invitations] = await Promise.all([
+  const [organizations, listed, linked] = await Promise.all([
     auth.api.listOrganizations({ headers }),
     // Better Auth lists invitations by email only for verified addresses, so an
     // unverified user (open sign-up) cannot see invitations meant for someone else.
     user.emailVerified ? auth.api.listUserInvitations({ headers }) : Promise.resolve([]),
+    findInvitationForMe(auth, headers, linkedInvitationId),
   ]);
+  // An invitation opened from its link is shown even when the address is unverified, as
+  // after a first sign-in with an outside identity (SPEC 17 flow 2). Holding the id is the
+  // proof, and Better Auth only returns it to its recipient.
+  const invitations =
+    linked === null || listed.some((invitation) => invitation.id === linked.id)
+      ? listed
+      : [...listed, linked];
 
   // One call per organization. Fine at v1 sizes; revisit if people join many organizations.
   const summaries = await Promise.all(
@@ -152,6 +161,18 @@ export async function getAccountOverview(
         role: invitation.role,
       })),
   };
+}
+
+/** The invitation with this id if the signed-in user is its recipient, otherwise null. */
+async function findInvitationForMe(auth: BouncerAuth, headers: Headers, id: string | null) {
+  if (id === null || id === "") return null;
+  try {
+    return await auth.api.getInvitation({ query: { id }, headers });
+  } catch (error) {
+    // Not found, expired, or meant for someone else: show nothing, reveal nothing.
+    if (isAPIError(error) && error.statusCode >= 400 && error.statusCode < 500) return null;
+    throw error;
+  }
 }
 
 export async function createOrganization(

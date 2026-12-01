@@ -255,3 +255,45 @@ section 4.
   not touch current code; the M6 S3 atproto plugin must handle `null` if it uses them.
 - 2026-12-01: M4 deployed by the operator. Both discovery documents and the JWKS answer
   on auth.kiff.website, with `demo:read` and `demo:write` in `scopes_supported`.
+- 2026-12-01: M6 S1 built. Outside providers are explicit config (D23):
+  `AUTH_OUTSIDE_PROVIDERS` lists `google`, `github` or `mock`, each optionally `:signin`,
+  `:link` or `:both`; a listed provider without credentials stops the server (fail
+  closed). `mock` is Better Auth's `generic-oauth` plugin (part of `better-auth`, no new
+  dependency) and only accepts a localhost URL; the smoke test serves it.
+- 2026-12-01: Every provider maps the email Better Auth sees to one placeholder
+  (`outside-identity@bouncer.invalid`) and `emailVerified: false`. Better Auth looks up an
+  unknown outside identity by email before creating a user; with the placeholder that
+  lookup never matches, so a provider's email can never select, link or reveal an
+  account (D18, D20). `disableImplicitLinking` is also set. Smoke-tested: identities whose
+  provider email equals an existing user's get no session.
+- 2026-12-01: An outside identity creates a user only when the flow started from the
+  sign-up page with an invitation (`requestSignUp` plus `disableImplicitSignUp` on every
+  provider), and the `user.create.before` hook accepts a pending invitation whose address
+  has no account yet. This holds in `open` sign-up mode too: D21 says an unknown outside
+  identity never creates a user by itself. The user takes the invitation's address,
+  unverified (D21).
+- 2026-12-01: Checked: `getOAuthState()` returned null inside `databaseHooks.user.create.before`
+  on the OAuth callback under Void's dev server, though the path was `/callback/:id`.
+  Most likely a second copy of Better Auth's request-state module (its state keys are
+  per module instance). So the invitation id goes from the sign-up page to the callback
+  in an HttpOnly, SameSite=Lax cookie on `/api/auth/` that lasts ten minutes, not in
+  `additionalData`. Holding the id is the proof, as on the email form.
+- 2026-12-01: Tradeoff, simplicity over D21's "consume the invitation in one step": after
+  an outside sign-up the person lands on `/account?invitation=<id>`, which shows the
+  invitation (Better Auth only returns it to its recipient), and they press Accept. The
+  user is created with no membership until then. A signed-in person opening an
+  invitation link lands on the same page (groundwork for D27). Auto-accepting would need
+  Better Auth's organization internals or a side effect on a GET.
+- 2026-12-01: Better Auth's HTTP endpoints that start an outside flow (`/sign-in/social`,
+  `/link-social`, `/sign-in/oauth2`, `/oauth2/link`) are disabled; the pages call
+  `auth.api.signInSocial`, which applies the provider modes. The callbacks stay on.
+  Outside buttons are not shown during an OAuth authorization (the signed query would
+  have to survive the provider round trip); email and password still work there.
+- 2026-12-01: Upstream tokens are cleared in `databaseHooks.account.create.before` and
+  `update.before` (D24); checked in the local database after the smoke run: no access,
+  refresh or ID tokens stored. Creating a non-credential account writes an
+  `identity.link` audit entry (D22).
+- 2026-12-01: Checked (D18): the unique index on `account (providerId, accountId)` is a
+  hand-written migration. Void's generated schema cannot state a two-column unique index
+  on a Better Auth table, so the new snapshot leaves it out; `void db generate` afterwards
+  reports no changes, so it neither repeats nor drops the index.

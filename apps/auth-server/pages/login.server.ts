@@ -8,6 +8,11 @@ import {
   signedOAuthQuery,
   signInForAuthorization,
 } from "../server/services/oauth.ts";
+import {
+  OUTSIDE_ERROR_PARAM,
+  signInProviders,
+  startOutsideSignIn,
+} from "../server/services/outside-identity.ts";
 import { getAuth } from "../server/void-auth.ts";
 
 export type Props = Exclude<InferProps<typeof loader>, Response>;
@@ -20,9 +25,18 @@ const credentials = { email: z.email(), password: z.string().min(1).max(128) };
 export const loader = defineHandler((c) => {
   const oauthQuery = signedOAuthQuery(c.req.url);
   if (getUser() !== null && oauthQuery === null) return c.redirect("/account");
+  const params = new URL(c.req.url).searchParams;
+  // Better Auth's callback adds `error=<code>`, which the page ignores: it shows one
+  // message for every outside failure (SPEC 17 flow 2). The code cannot reveal whether an
+  // account exists, because Better Auth never matches outside identities by email
+  // (OUTSIDE_PLACEHOLDER_EMAIL).
   return {
     oauthQuery,
-    failed: new URL(c.req.url).searchParams.has(LOGIN_ERROR_PARAM),
+    failed: params.has(LOGIN_ERROR_PARAM),
+    outsideFailed: params.has(OUTSIDE_ERROR_PARAM),
+    // Not offered during an OAuth authorization yet: the signed query would have to
+    // survive the round trip through the outside provider. Email and password work there.
+    providers: oauthQuery === null ? signInProviders(c.env as Record<string, unknown>) : [],
   };
 });
 
@@ -46,6 +60,25 @@ export const actions = {
       if (!(error instanceof AccountError)) throw error;
       // Back to the form with the same signed query and a flag for the error message.
       return c.redirect(`/login?${oauthQuery}&${LOGIN_ERROR_PARAM}=1`, 303);
+    }
+  }),
+
+  // Sign in with a linked outside identity (SPEC 17 flow 1). A native form post, so the
+  // browser follows the redirect to the provider itself.
+  outside: defineHandler(async (c) => {
+    const body = await readForm(c, z.object({ provider: z.string().min(1).max(32) }));
+    if (body === null) return c.redirect(`/login?${OUTSIDE_ERROR_PARAM}=1`, 303);
+    try {
+      const { url, headers } = await startOutsideSignIn(
+        getAuth(c),
+        c.env as Record<string, unknown>,
+        c.req.raw,
+        { provider: body.provider, invitationId: null },
+      );
+      return redirectWithAuthHeaders(url, headers);
+    } catch (error) {
+      if (!(error instanceof AccountError)) throw error;
+      return c.redirect(`/login?${OUTSIDE_ERROR_PARAM}=1`, 303);
     }
   }),
 };

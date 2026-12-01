@@ -2,7 +2,7 @@
   import { Form, useForm } from "@void/svelte";
   import type { Props } from "./login.server";
 
-  let { oauthQuery, failed }: Props = $props();
+  let { oauthQuery, failed, outsideFailed, providers }: Props = $props();
 
   const form = useForm("/login", { email: "", password: "" });
 </script>
@@ -26,6 +26,22 @@
       <button>Sign in</button>
     </form>
   {:else}
+    {#if outsideFailed}
+      <p role="alert">
+        That sign-in did not work. Use a method already linked to your account, or open your
+        invitation link again.
+      </p>
+    {/if}
+    {#if providers.length > 0}
+      <!-- Native forms, so the browser follows the redirect to the provider. -->
+      {#each providers as provider (provider.id)}
+        <form method="POST" action="/login?outside">
+          <input type="hidden" name="provider" value={provider.id} />
+          <button>Sign in with {provider.label}</button>
+        </form>
+      {/each}
+      <p>Or with your email and password:</p>
+    {/if}
     <Form {form}>
       <label>
         Email

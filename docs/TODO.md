@@ -35,6 +35,13 @@ Open work. **[Agent]** items a coding agent can do. **[Operator]** items need th
       authorization requests). Approve atproto's own OAuth client library as a new
       dependency, or defer Atmosphere past v1. Approved `@atcute/oauth-node-client`
       (2026-11-21), which runs on Workers.
+- [ ] **[Operator]** M6 S1 in production: create a Google OAuth client and a GitHub OAuth
+      app with the redirect URIs `https://auth.kiff.website/api/auth/callback/google` and
+      `.../callback/github`, then `void secret put` `AUTH_GOOGLE_CLIENT_ID`,
+      `AUTH_GOOGLE_CLIENT_SECRET`, `AUTH_GITHUB_CLIENT_ID`, `AUTH_GITHUB_CLIENT_SECRET` and
+      `AUTH_OUTSIDE_PROVIDERS=google,github`, and `pnpm run deploy` in `apps/auth-server`
+      (applies the account index migration). Then accept an invitation with each and sign
+      in again with it.
 - [ ] **[Operator]** Before M6 S4: the allowlist of Mastodon instances and IndieAuth
       domains (D28).
 - [ ] **[Operator]** Later: add an npm automation token for `@kiffcollective` to CI
@@ -91,9 +98,14 @@ VERIFY items. Each one gets a `docs/DECISIONS.md` line when checked.
 - [x] **[Agent]** Raise Better Auth and its plugins to the latest stable release (D8):
       `1.7.18` to `1.7.27`, then `1.7.29` (2026-12-01). `check`, `test` and the smoke
       scripts pass.
-- [ ] **[Agent]** M6: add a unique index on `account (providerId, accountId)`. Better
+- [x] **[Agent]** M6: add a unique index on `account (providerId, accountId)`. Better
       Auth checks the pair in code only (D18). Check that Void's schema generation keeps
-      it.
+      it. Hand-written migration; `void db generate` keeps it (DECISIONS 2026-12-01).
+- [ ] **[Agent]** Offer outside sign-in during an OAuth authorization (the login page
+      with a signed query). S1 shows email and password only there.
+- [ ] **[Agent]** Find out why `getOAuthState()` reads null in Better Auth's database
+      hooks under Void (DECISIONS 2026-12-01), and report it upstream if it is a Better
+      Auth or Void bug. S1 uses a cookie instead, so nothing waits on it.
 - [ ] **[Agent]** M6 S3: prove the atproto callback (token exchange, `sub` re-resolved
       to the same authorization server) on Workers. The 2026-11-21 spike stopped at the
       authorization redirect, because the callback needs a person to sign in.

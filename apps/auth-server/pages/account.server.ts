@@ -17,7 +17,15 @@ export type Props = Exclude<InferProps<typeof loader>, Response>;
 export const loader = defineHandler(async (c) => {
   const user = getUser();
   if (user === null) return c.redirect("/login");
-  const overview = await getAccountOverview(getAuth(c), c.req.raw.headers, user);
+  // `?invitation=<id>`: an invitation link opened while signed in, or the landing page
+  // after a first sign-in with an outside identity (SPEC 17 flow 2).
+  const invitationId = (c.req.query("invitation") ?? "").trim().slice(0, 200);
+  const overview = await getAccountOverview(
+    getAuth(c),
+    c.req.raw.headers,
+    user,
+    invitationId === "" ? null : invitationId,
+  );
   const settings = readAuthSettings(c.env as Record<string, unknown>);
   return {
     ...overview,

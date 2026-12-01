@@ -20,4 +20,19 @@ export default defineEnv({
    * `resource`) and must match the app's kit `audience`. Locally `http://localhost:5181`.
    */
   AUTH_OAUTH_RESOURCES: string().optional(),
+  /**
+   * Outside identity providers people may sign in with (SPEC 17, D23), separated by
+   * commas: `google`, `github`, or `mock` (local smoke tests only). Each may end in
+   * `:signin`, `:link` or `:both` (the default). None by default. Server/outside-providers.ts
+   * reads and checks it.
+   */
+  AUTH_OUTSIDE_PROVIDERS: string().optional(),
+  /** Google OAuth client. Redirect URI: `<auth origin>/api/auth/callback/google`. */
+  AUTH_GOOGLE_CLIENT_ID: string().optional(),
+  AUTH_GOOGLE_CLIENT_SECRET: string().optional(),
+  /** GitHub OAuth app. Callback URL: `<auth origin>/api/auth/callback/github`. */
+  AUTH_GITHUB_CLIENT_ID: string().optional(),
+  AUTH_GITHUB_CLIENT_SECRET: string().optional(),
+  /** The smoke test's mock provider, a localhost origin such as `http://localhost:5190`. */
+  AUTH_MOCK_PROVIDER_URL: string().optional(),
 });
