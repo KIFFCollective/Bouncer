@@ -25,4 +25,5 @@ Session rules for coding agents working on Bouncer.
   reply. Never pick silently.
 - Never log keys, tokens or cookies. Tests never call real services; mock `fetch`.
 - Before finishing: `pnpm -r run check` and `pnpm -r run test` pass.
+- Run `pnpm check` to type-check, lint and test in one command, instead of running each tool separately.
 - Commit only when asked. Never publish to npm from a local machine.
