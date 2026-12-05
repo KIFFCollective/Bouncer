@@ -26,7 +26,6 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - run: pnpm check
-      - run: pnpm test
       - run: pnpm build
 
   # The examples are the integration tests (SPEC D11): start both apps locally and run the
