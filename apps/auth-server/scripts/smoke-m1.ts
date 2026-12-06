@@ -12,6 +12,8 @@
 //
 // It creates real accounts and an organization, so point it only at local or test servers.
 
+import { pageData } from "./page-data.ts";
+
 const baseUrl = process.env.BASE_URL ?? "http://localhost:5180";
 const bootstrapEmail = process.env.BOOTSTRAP_EMAIL ?? "owner@example.com";
 const bootstrapPassword = process.env.BOOTSTRAP_PASSWORD ?? "smoke-test-password";
@@ -72,13 +74,8 @@ function expectStatus(response: Response, status: number, label: string): void {
  */
 async function formErrors(response: Response): Promise<Record<string, string>> {
   if (response.status !== 200) return {};
-  const html = await response.text();
-  const match = /<script id="__VOID_PAGE_DATA__" type="application\/json">(.*?)<\/script>/s.exec(
-    html,
-  );
-  if (match?.[1] === undefined) return {};
-  const data = JSON.parse(match[1]) as { errors?: Record<string, string> };
-  return data.errors ?? {};
+  const data = await pageData(response);
+  return (data.errors as Record<string, string> | undefined) ?? {};
 }
 
 async function expectRefused(response: Response, field: string, label: string): Promise<void> {

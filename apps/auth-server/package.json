@@ -19,14 +19,15 @@
     "@better-auth/api-key": "1.7.29",
     "@better-auth/oauth-provider": "1.7.29",
     "@kiffcollective/bouncer-core": "workspace:*",
-    "@void/svelte": "1.4.0",
+    "@void/svelte": "1.12.2",
     "better-auth": "1.7.29",
-    "svelte": "5.57.2",
-    "void": "1.4.0",
+    "svelte": "5.60.0",
+    "void": "1.12.2",
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "devalue": "^6.0.4",
     "typescript": "7.0.2",
-    "vite-plus": "1.4.0"
+    "vite-plus": "1.8.0"
   }
 }

@@ -10,6 +10,8 @@
 // It creates real accounts, an organization and keys, so point it only at local or test
 // servers. Keys are never printed.
 
+import { pageData } from "./page-data.ts";
+
 const authUrl = process.env.AUTH_URL ?? "http://localhost:5180";
 const appUrl = process.env.APP_URL ?? "http://localhost:5181";
 const bootstrapEmail = process.env.BOOTSTRAP_EMAIL ?? "owner@example.com";
@@ -114,14 +116,6 @@ async function withKey(
     body: method === "GET" ? null : "{}",
   });
   return { status: response.status, body: (await response.json().catch(() => ({}))) as never };
-}
-
-async function pageData(response: Response): Promise<Record<string, unknown>> {
-  const html = await response.text();
-  const match = /<script id="__VOID_PAGE_DATA__" type="application\/json">(.*?)<\/script>/s.exec(
-    html,
-  );
-  return match?.[1] === undefined ? {} : (JSON.parse(match[1]) as Record<string, unknown>);
 }
 
 async function signUpInvited(
