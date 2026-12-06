@@ -427,7 +427,7 @@ repo's `docs/SPEC.md`.
 18. **Check CI changes from a fresh clone.** Ignored folders such as `.void/` hide
     problems that only show up on a clean checkout (docs/ISSUES.md). Before pushing a
     change to install or build, clone the repo to a temporary folder and run
-    `pnpm install --frozen-lockfile`, `pnpm check`, `pnpm test` and `pnpm build`.
+    `pnpm install --frozen-lockfile`, `pnpm check` and `pnpm build`.
 19. **Do not `source` a `.env` file in bash.** Void's dotenv reader takes values
     literally, but bash expands `$` in them (`$$` becomes the shell's process id), so a
     script given those values sends a different password or token than the server reads.

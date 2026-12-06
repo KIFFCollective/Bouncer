@@ -7,7 +7,7 @@
     "node": ">=24.21.0"
   },
   "scripts": {
-    "check": "pnpm -r run check",
+    "check": "pnpm -r run check && pnpm -r run test --reporter=dot",
     "fix": "pnpm -r run fix",
     "test": "pnpm -r run test",
     "build": "pnpm -r run build"
