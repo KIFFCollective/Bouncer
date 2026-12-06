@@ -19,6 +19,8 @@
 //
 // It creates real accounts and an organization, so point it only at local or test servers.
 
+import { pageData } from "./page-data.ts";
+
 const authUrl = process.env.AUTH_URL ?? "http://localhost:5180";
 const appUrl = process.env.APP_URL ?? "http://localhost:5181";
 const bootstrapEmail = process.env.BOOTSTRAP_EMAIL ?? "owner@example.com";
@@ -123,15 +125,6 @@ async function expectError(response: Response, status: number, error: string, la
     label,
     `got ${response.status} ${JSON.stringify(body)}`,
   );
-}
-
-/** Page data from a Void page (see smoke-m1: failed actions answer 200 with errors). */
-async function pageData(response: Response): Promise<Record<string, unknown>> {
-  const html = await response.text();
-  const match = /<script id="__VOID_PAGE_DATA__" type="application\/json">(.*?)<\/script>/s.exec(
-    html,
-  );
-  return match?.[1] === undefined ? {} : (JSON.parse(match[1]) as Record<string, unknown>);
 }
 
 async function signInOwner(owner: Client): Promise<boolean> {
