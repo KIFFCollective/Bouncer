@@ -28,10 +28,10 @@
   },
   "dependencies": {
     "@kiffcollective/bouncer-core": "workspace:*",
-    "jose": "6.2.15"
+    "jose": "6.2.19"
   },
   "devDependencies": {
     "typescript": "7.0.2",
-    "vite-plus": "1.4.0"
+    "vite-plus": "1.8.0"
   }
 }

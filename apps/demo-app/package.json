@@ -17,13 +17,13 @@
   "dependencies": {
     "@kiffcollective/bouncer-core": "workspace:*",
     "@kiffcollective/bouncer-kit": "workspace:*",
-    "@void/svelte": "1.4.0",
-    "svelte": "5.57.2",
-    "void": "1.4.0",
+    "@void/svelte": "1.12.2",
+    "svelte": "5.60.0",
+    "void": "1.12.2",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "typescript": "7.0.2",
-    "vite-plus": "1.4.0"
+    "vite-plus": "1.8.0"
   }
 }
