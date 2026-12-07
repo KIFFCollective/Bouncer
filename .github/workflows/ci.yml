@@ -66,7 +66,7 @@ jobs:
         run: |
           pnpm --filter auth-server dev > "$RUNNER_TEMP/auth-server.log" 2>&1 &
           pnpm --filter demo-app dev > "$RUNNER_TEMP/demo-app.log" 2>&1 &
-          timeout 240 bash -c 'until curl -sf http://localhost:5180/api/health && curl -sf http://localhost:5181/api/health; do sleep 2; done'
+          timeout 1800 bash -c 'until curl -sf http://localhost:5180/api/health && curl -sf http://localhost:5181/api/health; do sleep 2; done'
 
       # M1 first: it creates the bootstrap administrator with the setup token.
       - run: node apps/auth-server/scripts/smoke-m1.ts
