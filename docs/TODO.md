@@ -45,9 +45,9 @@ Open work. **[Agent]** items a coding agent can do. **[Operator]** items need th
 - [ ] **[Operator]** Check that a demo.kiff.website access token carries the
       `https://demo.kiff.website` audience: sign in to demo.kiff.website through OAuth and
       call its API with the Bearer token. An agent cannot get a production token alone.
-- [ ] **[Operator]** M6 S3 on auth.kiff.website: sign in with a Bluesky account through an
-      invitation, sign in again, link Bluesky to another account and remove it. Proves the
-      atproto callback against real Bluesky.
+- [x] **[Operator]** M6 S3 on auth.kiff.website: sign in with a Bluesky account through an
+      invitation, sign in again, link Bluesky to another account and remove it. All five
+      steps passed with real Bluesky accounts (2026-12-09).
 - [ ] **[Operator]** Before M6 S4: the allowlist of Mastodon instances and IndieAuth
       domains (D28).
 - [ ] **[Operator]** Later: add an npm automation token for `@kiffcollective` to CI
@@ -116,9 +116,9 @@ VERIFY items. Each one gets a `docs/DECISIONS.md` line when checked.
 - [ ] **[Agent]** Find out why `getOAuthState()` reads null in Better Auth's database
       hooks under Void (DECISIONS 2026-12-01), and report it upstream if it is a Better
       Auth or Void bug. S1 uses a cookie instead, so nothing waits on it.
-- [ ] **[Agent]** M6 S3: prove the atproto callback (token exchange, `sub` re-resolved
-      to the same authorization server) on Workers. Proven against the mock network and
-      deployed; the pushed request to bsky.social works. Tick after the operator's sign-in.
+- [x] **[Agent]** M6 S3: prove the atproto callback (token exchange, `sub` re-resolved
+      to the same authorization server) on Workers. Proven against the mock network, then
+      against real Bluesky by the operator's sign-in (2026-12-09).
 - [ ] **[Operator]** Upstream candidate: the atproto plugin (`server/atproto-plugin.ts`)
       for the Better Auth ecosystem (PR better-auth/better-auth#9565 is Node-only). The
       operator files anything upstream by hand.

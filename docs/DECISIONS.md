@@ -371,3 +371,9 @@ section 4.
   ties the state to the browser that started it. No atproto session is kept (D24).
 - 2026-12-09: M6 S3 deployed (Worker version `5cf12d4e`; no migration).
   `AUTH_OUTSIDE_PROVIDERS` is now `google,github,atproto`.
+- 2026-12-09: The operator checked M6 S3 on auth.kiff.website with real Bluesky accounts,
+  and all five steps passed: sign-up through an invitation, signing in again, linking
+  Bluesky to another account, refusing a Bluesky account already linked to another user,
+  and removing a link. This proves the atproto callback (the token exchange and the `sub`
+  re-resolved to the same authorization server) on Workers, the part the 2026-11-21 spike
+  could not run.
