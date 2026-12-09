@@ -35,13 +35,16 @@ Open work. **[Agent]** items a coding agent can do. **[Operator]** items need th
       authorization requests). Approve atproto's own OAuth client library as a new
       dependency, or defer Atmosphere past v1. Approved `@atcute/oauth-node-client`
       (2026-11-21), which runs on Workers.
-- [ ] **[Operator]** M6 S1 in production: create a Google OAuth client and a GitHub OAuth
+- [x] **[Operator]** M6 S1 in production: create a Google OAuth client and a GitHub OAuth
       app with the redirect URIs `https://auth.kiff.website/api/auth/callback/google` and
-      `.../callback/github`, then `void secret put` `AUTH_GOOGLE_CLIENT_ID`,
-      `AUTH_GOOGLE_CLIENT_SECRET`, `AUTH_GITHUB_CLIENT_ID`, `AUTH_GITHUB_CLIENT_SECRET` and
-      `AUTH_OUTSIDE_PROVIDERS=google,github`, and `pnpm run deploy` in `apps/auth-server`
-      (applies the account index migration). Then accept an invitation with each and sign
-      in again with it.
+      `.../callback/github`, put their values in Infisical `prod:/bouncer`, then accept an
+      invitation with each and sign in again with it. Done 2026-12-08; an agent loaded the
+      secrets (`pnpm run secrets push`) and deployed.
+- [x] **[Operator]** Set `AUTH_OAUTH_RESOURCES=https://demo.kiff.website` again on
+      `auth-server` (2026-12-08). It was missing from the Worker.
+- [ ] **[Operator]** Check that a demo.kiff.website access token carries the
+      `https://demo.kiff.website` audience: sign in to demo.kiff.website through OAuth and
+      call its API with the Bearer token. An agent cannot get a production token alone.
 - [ ] **[Operator]** Deploy M6 S2: `pnpm run deploy` in `apps/auth-server`. No new
       secrets or migrations. Then on the account page link GitHub to a Google account,
       sign in with it, and remove it again; and, as an organization owner with one method,
