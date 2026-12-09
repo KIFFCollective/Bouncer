@@ -297,3 +297,27 @@ section 4.
   hand-written migration. Void's generated schema cannot state a two-column unique index
   on a Better Auth table, so the new snapshot leaves it out; `void db generate` afterwards
   reports no changes, so it neither repeats nor drops the index.
+- 2026-12-08: M6 S2 built. Linking (SPEC 17 flow 3) calls Better Auth's
+  `linkSocialAccount` from the account page, so a live session and a fresh provider proof
+  are both needed (D22); the `account.create.after` hook writes `identity.link`. Removing
+  (flow 4) checks D22 and D26 in `server/sign-in-methods.ts`, calls `unlinkAccount` (which
+  also needs a session from the last day) and writes `identity.unlink`. Better Auth's
+  `/unlink-account` HTTP endpoint is disabled, because its own guard only refuses the last
+  account and writes no audit entry. Two removals racing could each pass the check; the
+  window is one person's own requests and Better Auth still refuses the last account, so
+  the check is not made atomic (simplicity over strictness).
+- 2026-12-08: D26 settled (SPEC 4 left it to S2): the role is organization owner, in any
+  organization; a method is an `account` row, so a password counts. The rule stops an
+  owner removing a method below two and shows owners with fewer a warning on the account
+  page. It does not block creating an organization or lock out existing single-method
+  owners, because every owner today (including the bootstrap administrator) signed up
+  with a password only. Tradeoff: an owner can stay on one method by ignoring the warning.
+  Revisit as a hard rule once existing owners have a second method.
+- 2026-12-08: D27 built for invitations to the account's own address: the invitation link
+  offers "Sign in to accept", and `/login?invitation=<id>` carries the id through
+  password and outside sign-in to the account page, where Better Auth's
+  `acceptInvitation` applies. Better Auth only lets the invited address see or accept an
+  invitation, so an account under another address cannot accept it. Supporting that
+  needs Bouncer's own accept outside Better Auth's organization code; left as a TODO
+  (simplicity over reach). An outside identity's provider email still never matches an
+  invitation (D18, D21).

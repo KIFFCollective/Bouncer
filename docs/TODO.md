@@ -42,6 +42,10 @@ Open work. **[Agent]** items a coding agent can do. **[Operator]** items need th
       `AUTH_OUTSIDE_PROVIDERS=google,github`, and `pnpm run deploy` in `apps/auth-server`
       (applies the account index migration). Then accept an invitation with each and sign
       in again with it.
+- [ ] **[Operator]** Deploy M6 S2: `pnpm run deploy` in `apps/auth-server`. No new
+      secrets or migrations. Then on the account page link GitHub to a Google account,
+      sign in with it, and remove it again; and, as an organization owner with one method,
+      check the warning and that removing a second method is refused.
 - [ ] **[Operator]** Before M6 S4: the allowlist of Mastodon instances and IndieAuth
       domains (D28).
 - [ ] **[Operator]** Later: add an npm automation token for `@kiffcollective` to CI
@@ -101,6 +105,10 @@ VERIFY items. Each one gets a `docs/DECISIONS.md` line when checked.
 - [x] **[Agent]** M6: add a unique index on `account (providerId, accountId)`. Better
       Auth checks the pair in code only (D18). Check that Void's schema generation keeps
       it. Hand-written migration; `void db generate` keeps it (DECISIONS 2026-12-01).
+- [ ] **[Agent]** D27 for a different address: accept an invitation with an account whose
+      email is not the invited one. Better Auth's `acceptInvitation` and `getInvitation`
+      refuse that, so it needs Bouncer's own accept (DECISIONS 2026-12-08). Only if the
+      operator wants it.
 - [ ] **[Agent]** Offer outside sign-in during an OAuth authorization (the login page
       with a signed query). S1 shows email and password only there.
 - [ ] **[Agent]** Find out why `getOAuthState()` reads null in Better Auth's database
