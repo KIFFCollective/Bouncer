@@ -2,14 +2,21 @@ import { defineHandler, type InferProps } from "void";
 import { getUser } from "void/auth";
 import { z } from "zod";
 import { canCreateOrganization, readAuthSettings } from "../server/auth-settings.ts";
-import { redirectWithAuthHeaders, withFormErrors } from "../server/page-helpers.ts";
+import { readForm, redirectWithAuthHeaders, withFormErrors } from "../server/page-helpers.ts";
 import {
+  AccountError,
   acceptInvitation,
   createOrganization,
   getAccountOverview,
   inviteMember,
   signOut,
 } from "../server/services/accounts.ts";
+import {
+  getSignInMethods,
+  LINK_ERROR_PARAM,
+  startLink,
+  unlink,
+} from "../server/services/sign-in-methods.ts";
 import { getAuth } from "../server/void-auth.ts";
 
 export type Props = Exclude<InferProps<typeof loader>, Response>;
@@ -26,9 +33,15 @@ export const loader = defineHandler(async (c) => {
     user,
     invitationId === "" ? null : invitationId,
   );
-  const settings = readAuthSettings(c.env as Record<string, unknown>);
+  const env = c.env as Record<string, unknown>;
+  const settings = readAuthSettings(env);
+  const signInMethods = await getSignInMethods(getAuth(c), env, c.req.raw.headers, user.id);
   return {
     ...overview,
+    invitationId: invitationId === "" ? null : invitationId,
+    signInMethods,
+    // Better Auth's callback adds `error=<code>`; the page shows one message for any failure.
+    linkFailed: c.req.query(LINK_ERROR_PARAM) !== undefined,
     canCreateOrganization: canCreateOrganization(user.email, settings),
     // Setup is done once the administrator exists, so a token still set is a loose secret.
     setupTokenStillSet: canCreateOrganization(user.email, settings) && settings.setupToken !== null,
@@ -64,6 +77,46 @@ export const actions = {
     body: z.object({ invitationId: z.string().min(1) }),
   })(async (c, { body }) => {
     await withFormErrors(() => acceptInvitation(getAuth(c), c.req.raw.headers, body.invitationId));
+  }),
+
+  // Link an outside identity (SPEC 17 flow 3). A native form post, so the browser follows
+  // the redirect to the provider itself.
+  link: defineHandler(async (c) => {
+    const body = await readForm(
+      c,
+      z.object({
+        provider: z.string().min(1).max(32),
+        invitationId: z.string().trim().max(200).default(""),
+      }),
+    );
+    if (body === null) return c.redirect(`/account?${LINK_ERROR_PARAM}=1`, 303);
+    const invitationId = body.invitationId === "" ? null : body.invitationId;
+    try {
+      const { url, headers } = await startLink(
+        getAuth(c),
+        c.env as Record<string, unknown>,
+        c.req.raw.headers,
+        {
+          provider: body.provider,
+          invitationId,
+        },
+      );
+      return redirectWithAuthHeaders(url, headers);
+    } catch (error) {
+      if (!(error instanceof AccountError)) throw error;
+      return c.redirect(`/account?${LINK_ERROR_PARAM}=1`, 303);
+    }
+  }),
+
+  // Remove a sign-in method (SPEC 17 flow 4, D22, D26).
+  unlink: defineHandler.withValidator({
+    body: z.object({ accountId: z.string().min(1).max(200) }),
+  })(async (c, { body }) => {
+    await withFormErrors(async () => {
+      const user = getUser();
+      if (user === null) throw new AccountError("accountId", "Sign in first.");
+      await unlink(getAuth(c), c.req.raw.headers, user.id, body.accountId);
+    });
   }),
 
   signOut: defineHandler(async (c) => {

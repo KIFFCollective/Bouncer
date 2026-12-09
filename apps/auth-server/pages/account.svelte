@@ -9,6 +9,9 @@
     canCreateOrganization,
     setupTokenStillSet,
     signUpUrl,
+    invitationId,
+    signInMethods,
+    linkFailed,
   }: Props = $props();
 
   const createForm = useForm(
@@ -26,6 +29,13 @@
   async function accept(invitationId: string) {
     const result = await action("/account?accept", { data: { invitationId } });
     acceptError = result.ok ? null : result.error.message;
+  }
+
+  let unlinkError = $state<string | null>(null);
+
+  async function removeMethod(accountId: string) {
+    const result = await action("/account?unlink", { data: { accountId } });
+    unlinkError = result.ok ? null : result.error.message;
   }
 
   async function signOut() {
@@ -71,6 +81,41 @@
       </ul>
     </section>
   {/if}
+
+  <section>
+    <h2>Sign-in methods</h2>
+    {#if signInMethods.methods.length < signInMethods.required}
+      <p role="alert">
+        Organization owners need at least {signInMethods.required} ways to sign in, so losing one
+        does not lock you out of the organization. Add another method below.
+      </p>
+    {/if}
+    {#if linkFailed}
+      <p role="alert">
+        That method could not be linked. It may already belong to another account, or your
+        sign-in is too old: sign out, sign in again and retry.
+      </p>
+    {/if}
+    {#if unlinkError}<p role="alert">{unlinkError}</p>{/if}
+    <ul>
+      {#each signInMethods.methods as method (method.id)}
+        <li>
+          {method.label}
+          {#if signInMethods.methods.length > 1}
+            <button onclick={() => removeMethod(method.id)}>Remove</button>
+          {/if}
+        </li>
+      {/each}
+    </ul>
+    {#each signInMethods.linkable as provider (provider.id)}
+      <!-- Native forms, so the browser follows the redirect to the provider. -->
+      <form method="POST" action="/account?link">
+        <input type="hidden" name="provider" value={provider.id} />
+        <input type="hidden" name="invitationId" value={invitationId ?? ""} />
+        <button>Link {provider.label}</button>
+      </form>
+    {/each}
+  </section>
 
   <section>
     <h2>Organizations</h2>
