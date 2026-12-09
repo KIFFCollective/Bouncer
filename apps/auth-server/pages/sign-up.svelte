@@ -2,7 +2,7 @@
   import { Form, useForm } from "@void/svelte";
   import type { Props } from "./sign-up.server";
 
-  let { invitationId, setup, providers }: Props = $props();
+  let { invitationId, setup, providers, handleFailed }: Props = $props();
 
   // The invitation id is fixed for this page, so reading the initial prop is intended.
   // svelte-ignore state_referenced_locally
@@ -24,12 +24,28 @@
   {:else}
     <p>Sign-up is by invitation. Open the invitation link an administrator gave you.</p>
   {/if}
+  {#if handleFailed}
+    <p role="alert">That Bluesky handle could not be found. Check it and try again.</p>
+  {/if}
   {#if providers.length > 0}
     <!-- Native forms, so the browser follows the redirect to the provider. -->
     {#each providers as provider (provider.id)}
       <form method="POST" action="/sign-up?outside">
         <input type="hidden" name="provider" value={provider.id} />
         <input type="hidden" name="invitationId" value={invitationId} />
+        {#if provider.needsHandle}
+          <label>
+            {provider.label} handle
+            <input
+              name="handle"
+              placeholder="alice.bsky.social"
+              autocomplete="username"
+              autocapitalize="none"
+              spellcheck="false"
+              required
+            />
+          </label>
+        {/if}
         <button>Continue with {provider.label}</button>
       </form>
     {/each}

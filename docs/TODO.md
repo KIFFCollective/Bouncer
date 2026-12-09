@@ -45,10 +45,9 @@ Open work. **[Agent]** items a coding agent can do. **[Operator]** items need th
 - [ ] **[Operator]** Check that a demo.kiff.website access token carries the
       `https://demo.kiff.website` audience: sign in to demo.kiff.website through OAuth and
       call its API with the Bearer token. An agent cannot get a production token alone.
-- [ ] **[Operator]** Deploy M6 S2: `pnpm run deploy` in `apps/auth-server`. No new
-      secrets or migrations. Then on the account page link GitHub to a Google account,
-      sign in with it, and remove it again; and, as an organization owner with one method,
-      check the warning and that removing a second method is refused.
+- [x] **[Operator]** M6 S3 on auth.kiff.website: sign in with a Bluesky account through an
+      invitation, sign in again, link Bluesky to another account and remove it. All five
+      steps passed with real Bluesky accounts (2026-12-09).
 - [ ] **[Operator]** Before M6 S4: the allowlist of Mastodon instances and IndieAuth
       domains (D28).
 - [ ] **[Operator]** Later: add an npm automation token for `@kiffcollective` to CI
@@ -117,12 +116,12 @@ VERIFY items. Each one gets a `docs/DECISIONS.md` line when checked.
 - [ ] **[Agent]** Find out why `getOAuthState()` reads null in Better Auth's database
       hooks under Void (DECISIONS 2026-12-01), and report it upstream if it is a Better
       Auth or Void bug. S1 uses a cookie instead, so nothing waits on it.
-- [ ] **[Agent]** M6 S3: prove the atproto callback (token exchange, `sub` re-resolved
-      to the same authorization server) on Workers. The 2026-11-21 spike stopped at the
-      authorization redirect, because the callback needs a person to sign in.
-- [ ] **[Agent]** After M6 S3 works: offer the atproto plugin to the Better Auth
-      ecosystem (PR better-auth/better-auth#9565 is Node-only), with the operator's
-      go-ahead.
+- [x] **[Agent]** M6 S3: prove the atproto callback (token exchange, `sub` re-resolved
+      to the same authorization server) on Workers. Proven against the mock network, then
+      against real Bluesky by the operator's sign-in (2026-12-09).
+- [ ] **[Operator]** Upstream candidate: the atproto plugin (`server/atproto-plugin.ts`)
+      for the Better Auth ecosystem (PR better-auth/better-auth#9565 is Node-only). The
+      operator files anything upstream by hand.
 - [ ] **[Agent]** On each session: check npm for a newer stable `better-auth` and raise
       it with its plugins (D8).
 - [ ] **[Agent]** File the two Void issues in `docs/ISSUES.md` upstream, with the

@@ -2,7 +2,8 @@
   import { Form, useForm } from "@void/svelte";
   import type { Props } from "./login.server";
 
-  let { oauthQuery, failed, outsideFailed, providers, invitationId }: Props = $props();
+  let { oauthQuery, failed, outsideFailed, handleFailed, providers, invitationId }: Props =
+    $props();
 
   // The invitation id is fixed for this page, so reading the initial prop is intended.
   // svelte-ignore state_referenced_locally
@@ -28,7 +29,9 @@
       <button>Sign in</button>
     </form>
   {:else}
-    {#if outsideFailed}
+    {#if handleFailed}
+      <p role="alert">That Bluesky handle could not be found. Check it and try again.</p>
+    {:else if outsideFailed}
       <p role="alert">
         That sign-in did not work. Use a method already linked to your account, or open your
         invitation link again.
@@ -43,6 +46,19 @@
         <form method="POST" action="/login?outside">
           <input type="hidden" name="provider" value={provider.id} />
           <input type="hidden" name="invitationId" value={invitationId ?? ""} />
+          {#if provider.needsHandle}
+            <label>
+              {provider.label} handle
+              <input
+                name="handle"
+                placeholder="alice.bsky.social"
+                autocomplete="username"
+                autocapitalize="none"
+                spellcheck="false"
+                required
+              />
+            </label>
+          {/if}
           <button>Sign in with {provider.label}</button>
         </form>
       {/each}

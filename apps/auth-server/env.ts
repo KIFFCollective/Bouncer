@@ -22,7 +22,7 @@ export default defineEnv({
   AUTH_OAUTH_RESOURCES: string().optional(),
   /**
    * Outside identity providers people may sign in with (SPEC 17, D23), separated by
-   * commas: `google`, `github`, or `mock` (local smoke tests only). Each may end in
+   * commas: `google`, `github`, `atproto` (Bluesky), or `mock` (local smoke tests only). Each may end in
    * `:signin`, `:link` or `:both` (the default). None by default. Server/outside-providers.ts
    * reads and checks it.
    */
@@ -33,6 +33,14 @@ export default defineEnv({
   /** GitHub OAuth app. Callback URL: `<auth origin>/api/auth/callback/github`. */
   AUTH_GITHUB_CLIENT_ID: string().optional(),
   AUTH_GITHUB_CLIENT_SECRET: string().optional(),
+  /**
+   * Bluesky (atproto) client key: an ES256 private JWK with a `kid`, or a JSON array of them
+   * while rotating. Needed on a public origin; local development uses a loopback client.
+   * Make one with `pnpm run secrets gen-jwk AUTH_ATPROTO_PRIVATE_KEY`.
+   */
+  AUTH_ATPROTO_PRIVATE_KEY: string().optional(),
+  /** The smoke test's mock Atmosphere network, a localhost origin such as `http://localhost:5191`. */
+  AUTH_ATPROTO_MOCK_URL: string().optional(),
   /** The smoke test's mock provider, a localhost origin such as `http://localhost:5190`. */
   AUTH_MOCK_PROVIDER_URL: string().optional(),
 });

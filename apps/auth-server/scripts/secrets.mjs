@@ -16,6 +16,7 @@ const USAGE = `Production secrets: Infisical is the store, the Cloudflare Worker
   node scripts/secrets.mjs list              names stored in Infisical for production
   node scripts/secrets.mjs gen NAME [BYTES]  make a random key (default 32 bytes) and store it
        --shared: store it in the shared folder for other apps too, and link it here
+  node scripts/secrets.mjs gen-jwk NAME      make an ES256 private JWK (atproto client key) and store it
   node scripts/secrets.mjs link NAME         use the shared secret NAME from the shared folder
   node scripts/secrets.mjs adopt NAME...     let push replace a Worker value set by hand
                                              (only once the maintainer has put the real
@@ -309,6 +310,35 @@ async function cmdGen(s, name, extra, shared) {
   console.log("`pnpm run deploy` sends it to the Worker.");
 }
 
+// An ES256 private key as a JWK with a kid, for signing client assertions (Bouncer's
+// AUTH_ATPROTO_PRIVATE_KEY). Web Crypto only, so no dependency. The kid names the day it
+// was made, which tells keys apart during a rotation.
+async function makeEs256Jwk() {
+  const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, [
+    "sign",
+    "verify",
+  ]);
+  const { kty, crv, x, y, d } = await crypto.subtle.exportKey("jwk", pair.privateKey);
+  const kid = `bouncer-${new Date().toISOString().slice(0, 10).replaceAll("-", "")}`;
+  return JSON.stringify({ kty, crv, x, y, d, alg: "ES256", kid });
+}
+
+async function cmdGenJwk(s, name) {
+  checkName(name);
+  const token = await login();
+  const app = await listSecrets(token, s, s.path, { expand: false });
+  checkOwner(readState(app), workerName({ required: false }));
+  refuseIfOnWorker(name, app);
+  if (app.some((x) => x.secretKey === name)) {
+    console.log(`${name} already exists in Infisical ${s.env}:${s.path}; kept it.`);
+  } else {
+    await ensureFolder(token, s, s.path);
+    await writeSecret(token, s, name, await makeEs256Jwk(), s.path);
+    console.log(`${name} made (ES256 JWK) and stored in Infisical ${s.env}:${s.path}.`);
+  }
+  console.log("`pnpm run deploy` sends it to the Worker.");
+}
+
 async function linkShared(token, s, name, app) {
   const ref = `\${${s.env}${s.shared.replaceAll("/", ".")}.${name}}`;
   const own = app.find((x) => x.secretKey === name);
@@ -479,6 +509,8 @@ if (!command || command === "help" || command === "--help") {
     for (const n of names) console.log(n);
   } else if (command === "gen") {
     await cmdGen(s, rest[0], rest[1], shared);
+  } else if (command === "gen-jwk") {
+    await cmdGenJwk(s, rest[0]);
   } else if (command === "link") {
     checkName(rest[0]);
     const token = await login();

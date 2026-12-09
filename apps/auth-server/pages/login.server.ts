@@ -9,6 +9,7 @@ import {
   signInForAuthorization,
 } from "../server/services/oauth.ts";
 import {
+  HANDLE_FIELD,
   OUTSIDE_ERROR_PARAM,
   signInProviders,
   startOutsideSignIn,
@@ -38,6 +39,8 @@ export const loader = defineHandler((c) => {
     oauthQuery,
     failed: params.has(LOGIN_ERROR_PARAM),
     outsideFailed: params.has(OUTSIDE_ERROR_PARAM),
+    // A Bluesky handle that could not be found: the person's typing, so said plainly.
+    handleFailed: params.get(OUTSIDE_ERROR_PARAM) === HANDLE_FIELD,
     invitationId: oauthQuery === null ? invitationId : null,
     // Not offered during an OAuth authorization yet: the signed query would have to
     // survive the round trip through the outside provider. Email and password work there.
@@ -79,6 +82,7 @@ export const actions = {
       z.object({
         provider: z.string().min(1).max(32),
         invitationId: z.string().trim().max(200).default(""),
+        handle: z.string().trim().max(300).default(""),
       }),
     );
     if (body === null) return c.redirect(`/login?${OUTSIDE_ERROR_PARAM}=1`, 303);
@@ -91,12 +95,16 @@ export const actions = {
           provider: body.provider,
           invitationId: readInvitationId(body.invitationId),
           signUp: false,
+          handle: body.handle,
         },
       );
       return redirectWithAuthHeaders(url, headers);
     } catch (error) {
       if (!(error instanceof AccountError)) throw error;
-      return c.redirect(`/login?${OUTSIDE_ERROR_PARAM}=1`, 303);
+      const code = error.field === HANDLE_FIELD ? HANDLE_FIELD : "1";
+      const invitation = readInvitationId(body.invitationId);
+      const keep = invitation === null ? "" : `&invitation=${encodeURIComponent(invitation)}`;
+      return c.redirect(`/login?${OUTSIDE_ERROR_PARAM}=${code}${keep}`, 303);
     }
   }),
 };
