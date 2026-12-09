@@ -201,6 +201,31 @@ describe("atproto sign-in flow (mocked network)", () => {
     });
   }
 
+  it("works with a key in the shape `secrets gen-jwk` stores", async () => {
+    // scripts/secrets.mjs makeEs256Jwk: Web Crypto, only kty, crv, x, y, d, alg and kid.
+    const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, [
+      "sign",
+      "verify",
+    ]);
+    const { kty, crv, x, y, d } = await crypto.subtle.exportKey("jwk", pair.privateKey);
+    const stored = JSON.stringify({ kty, crv, x, y, d, alg: "ES256", kid: "bouncer-20261208" });
+    const network = createMockAtproto();
+    const alice = network.addIdentity("alice");
+    const client = createAtprotoClient({
+      origin: ORIGIN,
+      keys: readAtprotoKeys(stored),
+      mockUrl: null,
+      states: new MemoryStore<string, StoredState>(),
+      fetch: network.fetch,
+    });
+    const { url } = await client.authorize({
+      target: { type: "account", identifier: alice.handle as `${string}.${string}` },
+    });
+    const back = new URL((await network.handle(new Request(url))).headers.get("location") ?? "");
+    expect((await client.callback(back.searchParams)).session.did).toBe(alice.did);
+    expect(network.stats.clientAssertions).toBeGreaterThan(0);
+  });
+
   it("refuses a sub whose DID resolves to another authorization server", async () => {
     // The sign-in starts at pds's authorization server without naming an account, and
     // that server then reports a DID that lives on pds2. The library re-resolves the DID
