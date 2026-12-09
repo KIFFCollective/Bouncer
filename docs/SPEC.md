@@ -437,7 +437,7 @@ that outside identity to an internal user, then mints the usual Bouncer credenti
 | Provider | Issuer | Subject | Notes |
 | -------- | ------ | ------- | ----- |
 | Google, GitHub (generic OAuth or OIDC) | The provider | The provider's user id | Any returned email is for display only, never a match key. Built first: it exercises the whole model with the least protocol risk |
-| Atmosphere (atproto OAuth) | The authorization server the DID resolves to | The DID, never the handle | Handles can change hands, so the handle is stored for display only and re-resolved. Better Auth does not support atproto OAuth, so S3 builds a small login-only Better Auth plugin on `@atcute/oauth-node-client` (checked facts below) |
+| Atmosphere (atproto OAuth) | The authorization server the DID resolves to | The DID, never the handle | Handles can change hands, so the handle is only used to start a flow; the DID is stored (`providerId: atproto`, DECISIONS 2026-12-09). Better Auth does not support atproto OAuth, so S3 builds a small login-only Better Auth plugin on `@atcute/oauth-node-client` (checked facts below) |
 | IndieAuth | The `issuer` from the discovered `indieauth-metadata` | The canonical profile URL (`me`) | A domain can change owner, so a URL is a weaker long-term key. Link only by explicit user action. Show the URL on the account page and allow revoking. Domains are allowlisted (D28) |
 | Mastodon | The user's instance host | The account `id` from `verify_credentials` | Instances are arbitrary and each needs its own app registration. Lowest priority. Instances are allowlisted (D28) |
 

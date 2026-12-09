@@ -335,3 +335,39 @@ section 4.
 - 2026-12-09: The operator accepted both M6 S2 choices: D26 warns owners with fewer than
   two sign-in methods and stops them going below two, but does not block them; D27
   covers invitations sent to the account's own address only.
+- 2026-12-09: M6 S3 built. `@atcute/oauth-node-client` `3.0.0` (the current major,
+  released 2026-12-05; the spike used `2.1.0`) runs the atproto protocol, with
+  `@atcute/identity-resolver` `3.0.0` as a direct dependency, because the client takes
+  its resolvers from the caller. Both are part of the approved library (2026-11-21). The
+  plugin (`server/atproto-plugin.ts`) passes the proven DID to Better Auth's own
+  `handleOAuthUserInfo` and `linkOAuthAccount`, so S1 and S2's rules apply unchanged.
+  Upstream candidate (the operator files upstream by hand).
+- 2026-12-09: Checked (SPEC 17): the library re-resolves the `sub` DID after the token
+  exchange, uncached, and refuses it unless it maps back to the authorization server
+  that issued the token; it then revokes the tokens. Unit tests and `smoke-m6.ts` prove
+  this against a mock Atmosphere network (`scripts/mock-atproto.ts`, which checks DPoP
+  proofs, nonces, PKCE and client assertions). Against real Bluesky, production's pushed
+  authorization request to bsky.social is accepted; the callback waits on the operator's
+  sign-in.
+- 2026-12-09: Tradeoff, simplicity over D18's literal key: an Atmosphere identity is
+  `providerId: "atproto"`, `accountId: <DID>`, not (authorization server, DID). A DID is
+  globally unique and its authorization server changes when the account moves server, so
+  storing the server would orphan the link; the server is instead checked at every
+  sign-in by the `sub` re-resolution.
+- 2026-12-09: Tradeoff, simplicity over SPEC 17's "handle stored for display": the handle
+  is not stored. The account page shows the DID; the handle is only typed to start a
+  flow and used as a new user's display name.
+- 2026-12-09: Production is a confidential client (`private_key_jwt`); its client id is
+  `https://auth.kiff.website/api/auth/atproto/client-metadata.json` and the public keys
+  are at `.../atproto/jwks.json`. The ES256 key `AUTH_ATPROTO_PRIVATE_KEY` is made by
+  `pnpm run secrets gen-jwk` and kept in Infisical `prod:/bouncer` like the other
+  provider secrets. Scope is `atproto` only. Local development is a loopback client,
+  whose redirect must be `127.0.0.1`; the callback bounces to `localhost`, where the
+  cookies are. Where Vite only listens on `::1` (Windows), the smoke test goes to
+  `localhost` directly, so CI (Linux) is where the bounce runs.
+- 2026-12-09: The library's authorization state (including the DPoP private key) is kept
+  for ten minutes in Better Auth's `verification` table as plain JSON, as Better Auth
+  keeps its own OAuth state, and consumed atomically on the callback. A signed cookie
+  ties the state to the browser that started it. No atproto session is kept (D24).
+- 2026-12-09: M6 S3 deployed (Worker version `5cf12d4e`; no migration).
+  `AUTH_OUTSIDE_PROVIDERS` is now `google,github,atproto`.
