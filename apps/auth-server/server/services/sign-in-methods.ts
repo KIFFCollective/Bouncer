@@ -2,6 +2,7 @@
 // The rules live in ../sign-in-methods.ts; this file applies them through Better Auth.
 
 import { isAPIError } from "better-auth/api";
+import { ATPROTO_PROVIDER_ID } from "../atproto-config.ts";
 import { canLink, readOutsideProviders } from "../outside-providers.ts";
 import {
   decideUnlink,
@@ -18,7 +19,7 @@ import type { BouncerAuth } from "../void-auth.ts";
 import { AccountError, type AuthHeaders } from "./accounts.ts";
 import { recordAudit } from "./audit.ts";
 import { listMemberships, parseRoles } from "./principal.ts";
-import type { ProviderButton } from "./outside-identity.ts";
+import { HANDLE_FIELD, type ProviderButton, withHandleRefusal } from "./outside-identity.ts";
 
 /** Query parameter that marks a refused link on the account page. */
 export const LINK_ERROR_PARAM = "link_error";
@@ -40,6 +41,8 @@ export function linkErrorUrl(invitationId: string | null, code: LinkRefusalCode)
 
 export interface SignInMethodSummary extends SignInMethod {
   readonly label: string;
+  /** Shown after the label: the DID for Bluesky, nothing for the others. */
+  readonly detail: string | null;
 }
 
 export interface SignInMethodsOverview {
@@ -67,8 +70,14 @@ export async function getSignInMethods(
         method.providerId === PASSWORD_PROVIDER_ID
           ? "Email and password"
           : (labels.get(method.providerId) ?? method.providerId),
+      // A Bluesky identity is its DID; showing it tells two linked accounts apart.
+      detail: method.providerId === ATPROTO_PROVIDER_ID ? (method.accountId ?? null) : null,
     })),
-    linkable: linkableProviders(providers, methods).map(({ id, label }) => ({ id, label })),
+    linkable: linkableProviders(providers, methods).map(({ id, label, needsHandle }) => ({
+      id,
+      label,
+      needsHandle,
+    })),
     required: methodsRequired(roles),
   };
 }
@@ -88,13 +97,30 @@ export async function startLink(
   auth: BouncerAuth,
   env: Record<string, unknown>,
   headers: Headers,
-  input: { provider: string; invitationId: string | null },
+  input: { provider: string; invitationId: string | null; handle?: string | null },
 ): Promise<{ url: string; headers: AuthHeaders }> {
   const provider = readOutsideProviders(env).find((p) => p.id === input.provider);
   if (provider === undefined || !canLink(provider)) {
     throw new LinkRefused("not_linkable");
   }
   const returnTo = accountUrl(input.invitationId, null);
+  if (provider.needsHandle) {
+    // Bluesky (atproto-plugin.ts): the same live-session and fresh-proof rules (D22).
+    const result = await withLinkRefusals(() =>
+      withHandleError(() =>
+        auth.api.linkAtproto({
+          body: {
+            identifier: input.handle ?? "",
+            callbackURL: returnTo,
+            errorCallbackURL: accountUrl(input.invitationId, `${LINK_ERROR_PARAM}=1`),
+          },
+          headers,
+          returnHeaders: true,
+        }),
+      ),
+    );
+    return { url: result.response.url, headers: result.headers };
+  }
   const result = await withLinkRefusals(() =>
     auth.api.linkSocialAccount({
       body: {
@@ -146,7 +172,23 @@ export async function unlink(
 
 async function listMethods(auth: BouncerAuth, headers: Headers): Promise<SignInMethod[]> {
   const accounts = await auth.api.listUserAccounts({ headers });
-  return accounts.map((account) => ({ id: account.id, providerId: account.providerId }));
+  return accounts.map((account) => ({
+    id: account.id,
+    providerId: account.providerId,
+    accountId: account.accountId,
+  }));
+}
+
+/** A handle that could not be found is reported as such, not as a refused link. */
+async function withHandleError<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    return await withHandleRefusal(run);
+  } catch (error) {
+    if (error instanceof AccountError && error.field === HANDLE_FIELD) {
+      throw new LinkRefused("handle_not_found");
+    }
+    throw error;
+  }
 }
 
 /** Every role the user holds, in any organization (D26 applies across organizations). */

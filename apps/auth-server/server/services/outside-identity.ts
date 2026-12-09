@@ -2,6 +2,7 @@
 // its callback; this file starts it with the server's rules applied, and lists the
 // providers the pages may offer.
 
+import { isAPIError } from "better-auth/api";
 import { readOutsideProviders, canSignIn, invitationCookie } from "../outside-providers.ts";
 import type { BouncerAuth } from "../void-auth.ts";
 import { AccountError, type AuthHeaders } from "./accounts.ts";
@@ -12,16 +13,24 @@ export const OUTSIDE_ERROR_PARAM = "outside_error";
 /** Where people land after a refused or failed outside sign-in. Better Auth adds `error=`. */
 const ERROR_URL = `/login?${OUTSIDE_ERROR_PARAM}=1`;
 
+/** Shown when a Bluesky handle could not be resolved. Says nothing about Bouncer accounts. */
+export const HANDLE_ERROR = "That Bluesky handle could not be found. Check it and try again.";
+
+/** AccountError field for a handle the provider could not find; the pages show HANDLE_ERROR. */
+export const HANDLE_FIELD = "handle";
+
 export interface ProviderButton {
   readonly id: string;
   readonly label: string;
+  /** Ask for a handle (Bluesky) before going to the provider. */
+  readonly needsHandle: boolean;
 }
 
 /** The providers enabled for sign-in (D23), for the login and sign-up pages. */
 export function signInProviders(env: Record<string, unknown>): ProviderButton[] {
   return readOutsideProviders(env)
     .filter(canSignIn)
-    .map(({ id, label }) => ({ id, label }));
+    .map(({ id, label, needsHandle }) => ({ id, label, needsHandle }));
 }
 
 /**
@@ -39,7 +48,7 @@ export async function startOutsideSignIn(
   auth: BouncerAuth,
   env: Record<string, unknown>,
   request: Request,
-  input: { provider: string; invitationId: string | null; signUp: boolean },
+  input: { provider: string; invitationId: string | null; signUp: boolean; handle?: string | null },
 ): Promise<{ url: string; headers: AuthHeaders }> {
   const headers = request.headers;
   const provider = readOutsideProviders(env).find((p) => p.id === input.provider);
@@ -52,6 +61,25 @@ export async function startOutsideSignIn(
       : `/account?invitation=${encodeURIComponent(input.invitationId)}`;
   // Only flows started from the sign-up page with an invitation may create a user (D21).
   const invitation = input.signUp ? input.invitationId : null;
+  const secure = new URL(request.url).protocol === "https:";
+  if (provider.needsHandle) {
+    // Bluesky: the person's handle picks their server (atproto-plugin.ts).
+    const result = await withHandleRefusal(() =>
+      auth.api.signInAtproto({
+        body: {
+          identifier: input.handle ?? "",
+          callbackURL: landing,
+          newUserCallbackURL: landing,
+          errorCallbackURL: ERROR_URL,
+          requestSignUp: invitation !== null,
+        },
+        headers,
+        returnHeaders: true,
+      }),
+    );
+    result.headers.append("set-cookie", invitationCookie(invitation, secure));
+    return { url: result.response.url, headers: result.headers };
+  }
   const result = await auth.api.signInSocial({
     body: {
       provider: provider.id,
@@ -69,7 +97,21 @@ export async function startOutsideSignIn(
   if (typeof url !== "string" || url === "") {
     throw new Error("outside-identity: Better Auth returned no authorization URL");
   }
-  const secure = new URL(request.url).protocol === "https:";
   result.headers.append("set-cookie", invitationCookie(invitation, secure));
   return { url, headers: result.headers };
+}
+
+/**
+ * A handle that is malformed or cannot be resolved is the person's typing, not a refusal
+ * (atproto-plugin.ts answers 400 for both).
+ */
+export async function withHandleRefusal<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    if (isAPIError(error) && error.statusCode === 400) {
+      throw new AccountError(HANDLE_FIELD, HANDLE_ERROR);
+    }
+    throw error;
+  }
 }

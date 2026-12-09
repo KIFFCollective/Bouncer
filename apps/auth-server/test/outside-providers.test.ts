@@ -74,6 +74,32 @@ describe("readOutsideProviders", () => {
   });
 });
 
+describe("readOutsideProviders: atproto (M6 S3)", () => {
+  it("needs no client secret and asks for a handle", () => {
+    const [atproto] = readOutsideProviders({ AUTH_OUTSIDE_PROVIDERS: "atproto:signin" });
+    expect(atproto).toMatchObject({
+      id: "atproto",
+      mode: "signin",
+      label: "Bluesky",
+      needsHandle: true,
+      baseUrl: null,
+    });
+  });
+
+  it("allows the mock Atmosphere network only on localhost", () => {
+    const [atproto] = readOutsideProviders({
+      AUTH_OUTSIDE_PROVIDERS: "atproto",
+      AUTH_ATPROTO_MOCK_URL: "http://localhost:5191",
+    });
+    expect(atproto?.baseUrl).toBe("http://localhost:5191");
+    for (const url of ["https://bsky.social", "http://localhost:5191/x", "nope"]) {
+      expect(() =>
+        readOutsideProviders({ AUTH_OUTSIDE_PROVIDERS: "atproto", AUTH_ATPROTO_MOCK_URL: url }),
+      ).toThrow(AuthSettingsError);
+    }
+  });
+});
+
 describe("provider modes", () => {
   const base = {
     id: "google",

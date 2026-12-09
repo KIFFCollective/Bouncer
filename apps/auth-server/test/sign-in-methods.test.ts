@@ -83,6 +83,7 @@ describe("linkRefusalMessage", () => {
     expect(linkRefusalMessage("account_already_linked_to_different_user")).toContain(
       "already belongs to another account",
     );
+    expect(linkRefusalMessage("handle_not_found")).toContain("handle could not be found");
     expect(linkRefusalMessage("session_not_fresh")).toBe(STALE_SESSION_MESSAGE);
     expect(linkRefusalMessage("not_linkable")).toBe("That sign-in method cannot be linked.");
   });

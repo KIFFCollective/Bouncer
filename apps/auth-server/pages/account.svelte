@@ -98,6 +98,7 @@
       {#each signInMethods.methods as method (method.id)}
         <li>
           {method.label}
+          {#if method.detail}<code>{method.detail}</code>{/if}
           {#if signInMethods.methods.length > 1}
             <button onclick={() => removeMethod(method.id)}>Remove</button>
           {/if}
@@ -109,6 +110,18 @@
       <form method="POST" action="/account?link">
         <input type="hidden" name="provider" value={provider.id} />
         <input type="hidden" name="invitationId" value={invitationId ?? ""} />
+        {#if provider.needsHandle}
+          <label>
+            {provider.label} handle
+            <input
+              name="handle"
+              placeholder="alice.bsky.social"
+              autocapitalize="none"
+              spellcheck="false"
+              required
+            />
+          </label>
+        {/if}
         <button>Link {provider.label}</button>
       </form>
     {/each}

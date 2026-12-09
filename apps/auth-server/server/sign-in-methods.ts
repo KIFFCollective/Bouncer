@@ -22,6 +22,8 @@ export interface SignInMethod {
   /** Better Auth's account row id, which unlinking takes. */
   readonly id: string;
   readonly providerId: string;
+  /** The provider's subject: the DID for Bluesky (D18). */
+  readonly accountId?: string;
 }
 
 /** How many sign-in methods a user holding these roles (in any organization) needs. */
@@ -69,7 +71,11 @@ export const STALE_SESSION_MESSAGE =
   "Sign out and sign in again, then try once more. Changing sign-in methods needs a recent sign-in.";
 
 /** Refusal codes the link action itself sends back to the account page. */
-export type LinkRefusalCode = "not_linkable" | "session_not_fresh" | "link_refused";
+export type LinkRefusalCode =
+  | "not_linkable"
+  | "session_not_fresh"
+  | "link_refused"
+  | "handle_not_found";
 
 /**
  * The message shown for a refused link (flow 3). `code` comes from the account page's
@@ -91,6 +97,8 @@ export function linkRefusalMessage(code: string | undefined): string {
       return "That sign-in method's email address is not verified with the provider.";
     case "access_denied":
       return "Linking was cancelled at the provider.";
+    case "handle_not_found":
+      return "That Bluesky handle could not be found. Check it and try again.";
     default:
       return "That method could not be linked. Try again, or sign out and sign in again first.";
   }
