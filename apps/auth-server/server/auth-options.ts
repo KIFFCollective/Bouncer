@@ -5,12 +5,15 @@ import { APIError } from "better-auth/api";
 import { jwt } from "better-auth/plugins/jwt";
 import { organization } from "better-auth/plugins/organization";
 import { ac, roles } from "./access-control.ts";
+import { ATPROTO_PATHS } from "./atproto-config.ts";
+import { atprotoSignIn } from "./atproto-plugin.ts";
 import { API_KEY_HTTP_PATHS, apiKeyConfigurations } from "./api-key-config.ts";
 import { oauthProviderOptions } from "./oauth-config.ts";
 import { accountLinkingFor, mockProviderPlugin, socialProvidersFor } from "./outside-config.ts";
 import {
   decideOutsideSignUp,
   OUTSIDE_CALLBACK_PATHS,
+  OUTSIDE_PLACEHOLDER_EMAIL,
   readInvitationCookie,
   readOutsideProviders,
   withoutUpstreamTokens,
@@ -43,7 +46,14 @@ export const SIGN_UP_REFUSED_CODE = "SIGN_UP_REFUSED";
  * decide when sign-up may be requested (D21). `auth.api` calls still work. The provider
  * callbacks stay on.
  */
-const OUTSIDE_START_PATHS = ["/sign-in/social", "/link-social", "/sign-in/oauth2", "/oauth2/link"];
+const OUTSIDE_START_PATHS = [
+  "/sign-in/social",
+  "/link-social",
+  "/sign-in/oauth2",
+  "/oauth2/link",
+  ATPROTO_PATHS.signIn,
+  ATPROTO_PATHS.link,
+];
 
 /**
  * Better Auth's unlink endpoint. Off, so every removal goes through the account page,
@@ -194,6 +204,14 @@ export function buildAuthOptions(
       jwt({ disableSettingJwtHeader: true, jwt: { issuer: requestOrigin } }),
       apiKey(apiKeyConfigurations),
       oauthProvider(oauthProviderOptions(settings)),
+      // Always present, so `auth.api` is typed; its endpoints answer 404 unless
+      // AUTH_OUTSIDE_PROVIDERS lists atproto (D23).
+      atprotoSignIn({
+        provider: outsideProviders.find((provider) => provider.id === "atproto") ?? null,
+        origin: requestOrigin,
+        privateKey: env.AUTH_ATPROTO_PRIVATE_KEY,
+        email: OUTSIDE_PLACEHOLDER_EMAIL,
+      }),
       ...(mockProvider === null ? [] : [mockProvider]),
     ],
   } satisfies BetterAuthOptions;

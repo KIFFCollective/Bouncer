@@ -4,8 +4,12 @@
 
 import { AuthSettingsError, isPendingInvitation, normalizeEmail } from "./auth-settings.ts";
 
-/** Built-in Better Auth providers, plus `mock`, a local-only provider for smoke tests. */
-export const OUTSIDE_PROVIDER_IDS = ["google", "github", "mock"] as const;
+/**
+ * Built-in Better Auth providers, `atproto` (Bluesky and other Atmosphere accounts,
+ * through Bouncer's own plugin, server/atproto-plugin.ts), and `mock`, a local-only
+ * provider for smoke tests.
+ */
+export const OUTSIDE_PROVIDER_IDS = ["google", "github", "atproto", "mock"] as const;
 export type OutsideProviderId = (typeof OUTSIDE_PROVIDER_IDS)[number];
 
 /** D23: what a provider may be used for. Linking itself arrives in M6 S2. */
@@ -20,13 +24,19 @@ export interface OutsideProvider {
   readonly clientId: string;
   /** Never log it. */
   readonly clientSecret: string;
-  /** Only for `mock`: the origin of the local mock authorization server. */
+  /**
+   * Only for `mock`, the origin of the local mock authorization server, and for `atproto`
+   * when the smoke test's mock Atmosphere network is on (AUTH_ATPROTO_MOCK_URL).
+   */
   readonly baseUrl: string | null;
+  /** The person types an account name (a Bluesky handle) before going to the provider. */
+  readonly needsHandle: boolean;
 }
 
 const LABELS: Record<OutsideProviderId, string> = {
   google: "Google",
   github: "GitHub",
+  atproto: "Bluesky",
   mock: "Mock provider (local testing)",
 };
 
@@ -62,7 +72,13 @@ export function readOutsideProviders(env: Record<string, unknown>): OutsideProvi
     if (result.some((provider) => provider.id === id)) {
       throw new AuthSettingsError(`AUTH_OUTSIDE_PROVIDERS lists "${id}" twice`);
     }
-    result.push({ id, mode: rawMode, label: LABELS[id], ...readCredentials(id, env) });
+    result.push({
+      id,
+      mode: rawMode,
+      label: LABELS[id],
+      needsHandle: id === "atproto",
+      ...readCredentials(id, env),
+    });
   }
   return result;
 }
@@ -71,7 +87,23 @@ function readCredentials(
   id: OutsideProviderId,
   env: Record<string, unknown>,
 ): { clientId: string; clientSecret: string; baseUrl: string | null } {
-  if (id === "mock") return { ...MOCK_CLIENT, baseUrl: readMockUrl(env.AUTH_MOCK_PROVIDER_URL) };
+  if (id === "mock") {
+    return {
+      ...MOCK_CLIENT,
+      baseUrl: readMockUrl(env.AUTH_MOCK_PROVIDER_URL, "mock", "AUTH_MOCK_PROVIDER_URL", 5190),
+    };
+  }
+  if (id === "atproto") {
+    // atproto has no client secret: a public https origin signs its requests with
+    // AUTH_ATPROTO_PRIVATE_KEY, read with the request's origin (atproto-config.ts).
+    const mockUrl = readString(env.AUTH_ATPROTO_MOCK_URL);
+    return {
+      clientId: "",
+      clientSecret: "",
+      baseUrl:
+        mockUrl === null ? null : readMockUrl(mockUrl, "atproto", "AUTH_ATPROTO_MOCK_URL", 5191),
+    };
+  }
   const prefix = `AUTH_${id.toUpperCase()}`;
   const clientId = readString(env[`${prefix}_CLIENT_ID`]);
   const clientSecret = readString(env[`${prefix}_CLIENT_SECRET`]);
@@ -84,7 +116,7 @@ function readCredentials(
   return { clientId, clientSecret, baseUrl: null };
 }
 
-function readMockUrl(value: unknown): string {
+function readMockUrl(value: unknown, id: string, setting: string, port: number): string {
   const text = readString(value);
   let url: URL | null = null;
   try {
@@ -95,8 +127,8 @@ function readMockUrl(value: unknown): string {
   const local = url !== null && (url.hostname === "localhost" || url.hostname === "127.0.0.1");
   if (url === null || !local || url.origin !== text) {
     throw new AuthSettingsError(
-      "AUTH_OUTSIDE_PROVIDERS lists mock, so AUTH_MOCK_PROVIDER_URL must be a localhost origin " +
-        "such as http://localhost:5190",
+      `AUTH_OUTSIDE_PROVIDERS lists ${id}, so ${setting} must be a localhost origin ` +
+        `such as http://localhost:${port}`,
     );
   }
   return url.origin;
@@ -131,6 +163,7 @@ export const OUTSIDE_PLACEHOLDER_EMAIL = "outside-identity@bouncer.invalid";
 export const OUTSIDE_CALLBACK_PATHS: ReadonlySet<string> = new Set([
   "/callback/:id",
   "/oauth2/callback/:providerId",
+  "/atproto/callback",
 ]);
 
 /**

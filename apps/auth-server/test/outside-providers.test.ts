@@ -75,7 +75,14 @@ describe("readOutsideProviders", () => {
 });
 
 describe("provider modes", () => {
-  const base = { id: "google", label: "Google", clientId: "", clientSecret: "", baseUrl: null };
+  const base = {
+    id: "google",
+    label: "Google",
+    clientId: "",
+    clientSecret: "",
+    baseUrl: null,
+    needsHandle: false,
+  };
   it("separates sign-in from linking (D23)", () => {
     expect(canSignIn({ ...base, id: "google", mode: "signin" })).toBe(true);
     expect(canLink({ ...base, id: "google", mode: "signin" })).toBe(false);

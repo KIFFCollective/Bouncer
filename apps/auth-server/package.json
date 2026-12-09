@@ -17,6 +17,8 @@
     "secrets": "node scripts/secrets.mjs"
   },
   "dependencies": {
+    "@atcute/identity-resolver": "3.0.0",
+    "@atcute/oauth-node-client": "3.0.0",
     "@better-auth/api-key": "1.7.29",
     "@better-auth/oauth-provider": "1.7.29",
     "@kiffcollective/bouncer-core": "workspace:*",
