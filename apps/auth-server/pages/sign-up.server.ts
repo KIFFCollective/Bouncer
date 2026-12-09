@@ -67,7 +67,7 @@ export const actions = {
         getAuth(c),
         c.env as Record<string, unknown>,
         c.req.raw,
-        body,
+        { ...body, signUp: true },
       );
       return redirectWithAuthHeaders(url, headers);
     } catch (error) {

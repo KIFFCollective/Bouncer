@@ -2,9 +2,11 @@
   import { Form, useForm } from "@void/svelte";
   import type { Props } from "./login.server";
 
-  let { oauthQuery, failed, outsideFailed, providers }: Props = $props();
+  let { oauthQuery, failed, outsideFailed, providers, invitationId }: Props = $props();
 
-  const form = useForm("/login", { email: "", password: "" });
+  // The invitation id is fixed for this page, so reading the initial prop is intended.
+  // svelte-ignore state_referenced_locally
+  const form = useForm("/login", { email: "", password: "", invitationId: invitationId ?? "" });
 </script>
 
 <main>
@@ -32,17 +34,22 @@
         invitation link again.
       </p>
     {/if}
+    {#if invitationId}
+      <p>Sign in to accept your invitation.</p>
+    {/if}
     {#if providers.length > 0}
       <!-- Native forms, so the browser follows the redirect to the provider. -->
       {#each providers as provider (provider.id)}
         <form method="POST" action="/login?outside">
           <input type="hidden" name="provider" value={provider.id} />
+          <input type="hidden" name="invitationId" value={invitationId ?? ""} />
           <button>Sign in with {provider.label}</button>
         </form>
       {/each}
       <p>Or with your email and password:</p>
     {/if}
     <Form {form}>
+      <input type="hidden" name="invitationId" value={form.data.invitationId} />
       <label>
         Email
         <input
