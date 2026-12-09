@@ -48,8 +48,11 @@ Open work. **[Agent]** items a coding agent can do. **[Operator]** items need th
 - [x] **[Operator]** M6 S3 on auth.kiff.website: sign in with a Bluesky account through an
       invitation, sign in again, link Bluesky to another account and remove it. All five
       steps passed with real Bluesky accounts (2026-12-09).
-- [ ] **[Operator]** Before M6 S4: the allowlist of Mastodon instances and IndieAuth
-      domains (D28).
+- [x] **[Operator]** Mastodon allowlist (D28): `mastodon.social` only (2026-12-09).
+- [ ] **[Operator]** Before M6 S4: the allowlist of IndieAuth domains (D28).
+- [ ] **[Operator]** M6 S5 on auth.kiff.website: sign in with a mastodon.social account
+      through an invitation, sign in again, link it to another account, be refused a
+      second link of an account already used, and remove it.
 - [ ] **[Operator]** Later: add an npm automation token for `@kiffcollective` to CI
       secrets before the first release (D12).
 

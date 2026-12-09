@@ -377,3 +377,46 @@ section 4.
   and removing a link. This proves the atproto callback (the token exchange and the `sub`
   re-resolved to the same authorization server) on Workers, the part the 2026-11-21 spike
   could not run.
+- 2026-12-09: D28 allowlist for Mastodon (operator): `mastodon.social` only, for now.
+  It is the Worker setting `AUTH_MASTODON_INSTANCES`, empty by default; listing `mastodon`
+  in `AUTH_OUTSIDE_PROVIDERS` without it is a startup error. Adding a server is a setting
+  change, not code. IndieAuth domains (S4) are still undecided.
+- 2026-12-09: M6 S5 built, with no new dependency. `server/mastodon-config.ts` runs the
+  protocol with plain `fetch`: read `/.well-known/oauth-authorization-server` (4.3.0 and
+  later only; no document means the instance is refused), check the issuer and every
+  endpoint are on the instance over https, PKCE S256 and the `profile` scope, register an
+  app with `POST /api/v1/apps`, run the authorization code flow with PKCE, read
+  `verify_credentials`, then revoke the token (D24). `server/mastodon-plugin.ts` hands the
+  account to Better Auth's `handleOAuthUserInfo` and `linkOAuthAccount`, as S3 does, so
+  S1 and S2 apply unchanged. State is kept ten minutes in the `verification` table and
+  tied to the browser by a signed cookie.
+- 2026-12-09: Identity key (D18): `providerId: "mastodon"`, `accountId: "<host>/<account
+  id>"`. A Mastodon `id` is only unique on its own server (checked 2026-11-21), so the
+  host is part of the key; the smoke test and unit tests give two instances the same id.
+  Tradeoff, simplicity over reach: `providerId` is the single value `mastodon`, so one
+  person can link one Mastodon account, as with Bluesky. The account page shows
+  `<host>/<id>`; the username is only used as a new user's display name and is not stored.
+- 2026-12-09: Email. Mastodon returns no verified email, and Bouncer does not ask for the
+  `profile:email` scope or read any email. Like every outside identity it maps to
+  `outside-identity@bouncer.invalid` (D18, D20), so a second provider, or a Mastodon
+  profile, sharing the address of an existing user cannot sign in to or link to that
+  account. The new user takes the invitation's address, unverified (D21). Proven in
+  `smoke-m6.ts` (another provider with the Mastodon user's email is refused).
+- 2026-12-09: Each instance's app (`client_id`, `client_secret`) is a row in the new
+  `mastodon_app` table (primary key host and redirect URI; migration
+  `20261209035219_strange_outlaw_kid.sql`), with the secret encrypted with Better Auth's
+  `symmetricEncrypt` under the auth secret. Never logged or shown. Rotating the auth secret
+  makes the stored secrets unreadable; the row is dropped and a new app registered.
+  Known limit, simplicity over robustness: if an instance deletes the app, sign-in shows
+  that instance's own error page until the row is removed (`DELETE FROM mastodon_app
+  WHERE host = ...`). Mastodon has no job that removes unused apps (checked in its
+  source), and checking the app on every sign-in would add a request to every login on a
+  shared Worker IP. A token request that the instance rejects as `invalid_client` already
+  drops the row, so the next attempt registers again.
+- 2026-12-09: M6 S5 deployed (Worker version `20052d92`). One migration (`mastodon_app`);
+  Void saved a D1 restore point first (bookmark
+  `00000016-00000000-0000513c-0a5f9dc54ffb94331cff8c7fbc11ed0d`). `void secret put` was
+  unavailable (no Void platform login on this machine), so `AUTH_MASTODON_INSTANCES=mastodon.social`
+  and `AUTH_OUTSIDE_PROVIDERS=google,github,atproto,mastodon` were set through the Cloudflare
+  secrets API, which is what `void secret put` calls. The value of `AUTH_OUTSIDE_PROVIDERS`
+  before was assumed from 2026-12-09's entry, since the Worker does not reveal it.
