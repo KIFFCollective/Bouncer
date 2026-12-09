@@ -13,7 +13,8 @@
     "test": "vp test run",
     "db:generate": "void db generate",
     "deploy": "void deploy",
-    "postinstall": "node scripts/ensure-void-tsconfig.mjs && void prepare"
+    "postinstall": "node scripts/ensure-void-tsconfig.mjs && void prepare",
+    "secrets": "node scripts/secrets.mjs"
   },
   "dependencies": {
     "@better-auth/api-key": "1.7.29",
@@ -29,5 +30,9 @@
     "devalue": "^6.0.4",
     "typescript": "7.0.2",
     "vite-plus": "1.9.0"
+  },
+  "secrets": {
+    "project": "3b0d8959-9c3f-4470-b4ee-4893a98081c9",
+    "path": "/bouncer"
   }
 }

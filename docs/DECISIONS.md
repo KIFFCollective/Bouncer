@@ -297,3 +297,14 @@ section 4.
   hand-written migration. Void's generated schema cannot state a two-column unique index
   on a Better Auth table, so the new snapshot leaves it out; `void db generate` afterwards
   reports no changes, so it neither repeats nor drops the index.
+- 2026-12-08: M6 S1 deployed (Worker version `6f54f3ed`). Production secrets now live in
+  Infisical `prod:/bouncer` and reach the Worker through `apps/auth-server/scripts/secrets.mjs`
+  (`pnpm run secrets status` / `push`), copied from Postarella. `AUTH_OUTSIDE_PROVIDERS` is
+  set directly (`google,github`), as it is not secret. Void 1.12.2 adds a unique index on
+  `oauthClientResource (clientId, resourceId)`, so the deploy needed one generated
+  migration; production had no duplicate pairs, and Void saved a D1 restore point first.
+  The operator accepted an invitation with Google and with GitHub and signed in again with
+  each.
+- 2026-12-08: `AUTH_OAUTH_RESOURCES` was missing from the `auth-server` Worker, though M4
+  set it. Set again to `https://demo.kiff.website` (operator approved). Not yet checked
+  with a real token: that needs a person to sign in through OAuth.
