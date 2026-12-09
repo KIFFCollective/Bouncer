@@ -1,4 +1,5 @@
-// M6 smoke test: sign-in with an outside identity (SPEC 17, S1), against a running auth
+// M6 smoke test: sign-in with an outside identity (SPEC 17, S1), linking and unlinking
+// sign-in methods and invitations for existing accounts (S2), against a running auth
 // server and a mock OAuth provider this script serves itself. No real provider is called.
 //
 //   pnpm --filter auth-server dev                       (in one terminal)
@@ -16,6 +17,8 @@
 
 import { createHash, randomBytes } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+
+import { pageData } from "./page-data.ts";
 
 const baseUrl = process.env.BASE_URL ?? "http://localhost:5180";
 const bootstrapEmail = process.env.BOOTSTRAP_EMAIL ?? "owner@example.com";
@@ -180,7 +183,7 @@ class Client {
    */
   async outsideSignIn(
     identity: MockIdentity,
-    page: "/login?outside" | "/sign-up?outside",
+    page: "/login?outside" | "/sign-up?outside" | "/account?link",
     form: Record<string, string>,
   ): Promise<string> {
     nextIdentity = identity;
@@ -354,6 +357,164 @@ async function main(): Promise<void> {
   check(
     response.status === 200 && (await response.text()).includes("That sign-in did not work"),
     "the login page shows one generic message",
+  );
+
+  // ---- M6 S2: link and unlink (flows 3 and 4), D22, D26, D27.
+
+  /** A refused page action renders the page with its form errors, keyed by field. */
+  async function unlinkError(client: Client, accountId: string | undefined): Promise<string> {
+    const result = await client.request("POST", "/account?unlink", { json: { accountId } });
+    const errors = (await pageData(result)).errors as Record<string, string> | undefined;
+    return errors?.accountId ?? "";
+  }
+
+  async function methods(client: Client): Promise<{ id: string; providerId: string }[]> {
+    return client.json<{ id: string; providerId: string }[]>("/api/auth/list-accounts");
+  }
+
+  // 10. Better Auth's own unlink endpoint is off, so the account page's rules always apply.
+  const [inviteeMethod] = await methods(invitee);
+  response = await invitee.request("POST", "/api/auth/unlink-account", {
+    json: { accountId: inviteeMethod?.id },
+  });
+  check(response.status === 404, "Better Auth's unlink endpoint is off", `${response.status}`);
+
+  // 11. The only sign-in method cannot be removed (D22).
+  const lastError = await unlinkError(invitee, inviteeMethod?.id);
+  check(
+    lastError.includes("only way to sign in"),
+    "the last sign-in method cannot be removed",
+    lastError,
+  );
+  check((await methods(invitee)).length === 1, "the method is still there");
+
+  // 12. A member with a password links an outside identity (flow 3), signs in with it, and
+  //     removes it again (flow 4).
+  const memberEmail = `password-member-${runId}@example.com`;
+  const memberInvitation = await invite(memberEmail);
+  const member = new Client();
+  response = await member.request("POST", "/sign-up", {
+    json: {
+      name: "Password Member",
+      email: memberEmail,
+      password: bootstrapPassword,
+      invitationId: memberInvitation,
+    },
+  });
+  expectStatus(response, 303, "a member signs up with a password");
+  await member.request("POST", "/account?accept", { json: { invitationId: memberInvitation } });
+  response = await member.request("GET", "/account");
+  check((await response.text()).includes("Link Mock provider"), "account page offers linking");
+  const memberIdentity = { sub: `member-link-${runId}`, email: memberEmail, name: "Linked" };
+  location = await member.outsideSignIn(memberIdentity, "/account?link", {});
+  check(location === "/account", "member links the outside identity", location);
+  const linked = await methods(member);
+  check(
+    linked.length === 2 && linked.some((m) => m.providerId === "mock"),
+    "the member now has two sign-in methods",
+  );
+  const memberUser = await member.me();
+  const memberAgain = new Client();
+  location = await memberAgain.outsideSignIn(memberIdentity, "/login?outside", {});
+  check(
+    location === "/account" && (await memberAgain.me())?.id === memberUser?.id,
+    "the linked identity signs in as the member",
+    location,
+  );
+
+  // 13. An identity already linked to another user cannot be linked again (D18).
+  location = await member.outsideSignIn(inviteeIdentity, "/account?link", {});
+  check(
+    location.startsWith("/account?link_error=1"),
+    "another user's identity is refused",
+    location,
+  );
+  check((await methods(member)).length === 2, "nothing was linked");
+
+  const mockMethod = linked.find((m) => m.providerId === "mock");
+  const memberError = await unlinkError(member, mockMethod?.id);
+  check(memberError === "", "member removes the outside identity", memberError);
+  check((await methods(member)).length === 1, "one method is left");
+  location = await new Client().outsideSignIn(memberIdentity, "/login?outside", {});
+  check(refused(location), "the removed identity no longer signs in", location);
+
+  // 14. Organization owners need two methods (D26): warned with one, and cannot drop to one.
+  let ownerMethods = await methods(owner);
+  if (ownerMethods.length < 2) {
+    response = await owner.request("GET", "/account");
+    check(
+      (await response.text()).includes("Organization owners need at least 2"),
+      "an owner with one method is warned",
+    );
+    location = await owner.outsideSignIn(
+      { sub: `owner-link-${runId}`, email: bootstrapEmail, name: "Owner" },
+      "/account?link",
+      {},
+    );
+    check(location === "/account", "owner links a second method", location);
+    ownerMethods = await methods(owner);
+  }
+  const ownerMock = ownerMethods.find((m) => m.providerId === "mock");
+  const ownerError = await unlinkError(owner, ownerMock?.id);
+  check(ownerError.includes("at least two"), "an owner cannot drop below two methods", ownerError);
+  check((await methods(owner)).length === ownerMethods.length, "the owner's methods are unchanged");
+
+  // 15. A person with an account accepts an invitation after signing in (D27), with a
+  //     password and with an outside identity.
+  await owner.request("POST", "/account?createOrganization", {
+    json: { name: `Second ${runId}`, slug: `second-${runId}` },
+  });
+  const second = (
+    await owner.json<{ id: string; slug: string }[]>("/api/auth/organization/list")
+  ).find((o) => o.slug === `second-${runId}`);
+  check(second !== undefined, "second organization created");
+  async function inviteToSecond(email: string): Promise<string | undefined> {
+    await owner.request("POST", "/account?invite", {
+      json: { organizationId: second?.id, email, role: "member" },
+    });
+    const sent = await owner.json<{ id: string; email: string }[]>(
+      `/api/auth/organization/list-invitations?organizationId=${second?.id}`,
+    );
+    return sent.find((i) => i.email === email)?.id;
+  }
+  const memberSecond = await inviteToSecond(memberEmail);
+  const returning = new Client();
+  response = await returning.request("GET", `/sign-up?invitation=${memberSecond}`);
+  check(
+    (await response.text()).includes(`/login?invitation=${memberSecond}`),
+    "the invitation page offers signing in to accept",
+  );
+  response = await returning.request("POST", "/login", {
+    json: { email: memberEmail, password: bootstrapPassword, invitationId: memberSecond },
+  });
+  check(
+    response.headers.get("location") === `/account?invitation=${memberSecond}`,
+    "signing in with a password lands on the invitation",
+    `${response.headers.get("location")}`,
+  );
+  response = await returning.request("POST", "/account?accept", {
+    json: { invitationId: memberSecond },
+  });
+  check(response.status < 400, "the existing member accepts it", `${response.status}`);
+
+  const inviteeSecond = await inviteToSecond(inviteeEmail);
+  const outsideReturning = new Client();
+  location = await outsideReturning.outsideSignIn(inviteeIdentity, "/login?outside", {
+    invitationId: inviteeSecond ?? "",
+  });
+  check(
+    location === `/account?invitation=${inviteeSecond}`,
+    "signing in with an outside identity lands on the invitation",
+    location,
+  );
+  response = await outsideReturning.request("POST", "/account?accept", {
+    json: { invitationId: inviteeSecond },
+  });
+  check(response.status < 400, "the outside user accepts it", `${response.status}`);
+  const inviteeOrgs = await outsideReturning.json<{ id: string }[]>("/api/auth/organization/list");
+  check(
+    inviteeOrgs.some((o) => o.id === second?.id),
+    "the outside user joined the second organization",
   );
 
   check(tokenRequests > 0, "the mock provider was used");
