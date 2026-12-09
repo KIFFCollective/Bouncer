@@ -5,10 +5,13 @@ import { isAPIError } from "better-auth/api";
 import { canLink, readOutsideProviders } from "../outside-providers.ts";
 import {
   decideUnlink,
+  type LinkRefusalCode,
   linkableProviders,
+  linkRefusalMessage,
   methodsRequired,
   PASSWORD_PROVIDER_ID,
   type SignInMethod,
+  STALE_SESSION_MESSAGE,
   unlinkRefusal,
 } from "../sign-in-methods.ts";
 import type { BouncerAuth } from "../void-auth.ts";
@@ -17,8 +20,23 @@ import { recordAudit } from "./audit.ts";
 import { listMemberships, parseRoles } from "./principal.ts";
 import type { ProviderButton } from "./outside-identity.ts";
 
-/** Query parameter Better Auth's callback sends people back to the account page with. */
+/** Query parameter that marks a refused link on the account page. */
 export const LINK_ERROR_PARAM = "link_error";
+/** Query parameter with the refusal code; Better Auth's callback uses the same name. */
+export const LINK_ERROR_CODE_PARAM = "error";
+
+/** A refused link. The account page names the reason through its query (see linkErrorUrl). */
+export class LinkRefused extends AccountError {
+  override name = "LinkRefused";
+  constructor(readonly code: LinkRefusalCode) {
+    super("provider", linkRefusalMessage(code));
+  }
+}
+
+/** The account page showing a refused link, keeping the invitation being accepted (D27). */
+export function linkErrorUrl(invitationId: string | null, code: LinkRefusalCode): string {
+  return accountUrl(invitationId, `${LINK_ERROR_PARAM}=1&${LINK_ERROR_CODE_PARAM}=${code}`);
+}
 
 export interface SignInMethodSummary extends SignInMethod {
   readonly label: string;
@@ -74,10 +92,10 @@ export async function startLink(
 ): Promise<{ url: string; headers: AuthHeaders }> {
   const provider = readOutsideProviders(env).find((p) => p.id === input.provider);
   if (provider === undefined || !canLink(provider)) {
-    throw new AccountError("provider", "That sign-in method cannot be linked.");
+    throw new LinkRefused("not_linkable");
   }
   const returnTo = accountUrl(input.invitationId, null);
-  const result = await withLinkErrors(() =>
+  const result = await withLinkRefusals(() =>
     auth.api.linkSocialAccount({
       body: {
         provider: provider.id,
@@ -114,7 +132,7 @@ export async function unlink(
   const [methods, roles] = await Promise.all([listMethods(auth, headers), userRoles(auth, userId)]);
   const decision = decideUnlink(methods, accountRowId, roles);
   if (!decision.allowed) throw new AccountError("accountId", unlinkRefusal(decision.reason));
-  await withLinkErrors(() =>
+  await withUnlinkRefusals(() =>
     auth.api.unlinkAccount({ body: { accountId: decision.method.id }, headers }),
   );
   await recordAudit({
@@ -145,20 +163,34 @@ function accountUrl(invitationId: string | null, extra: string | null): string {
   return query.length === 0 ? "/account" : `/account?${query.join("&")}`;
 }
 
-async function withLinkErrors<T>(run: () => Promise<T>): Promise<T> {
+/** Better Auth's own refusals (4xx): a stale session, or its last-account guard. */
+function isRefusal(
+  error: unknown,
+): error is { body?: { code?: string; message?: string }; message: string } {
+  return isAPIError(error) && error.statusCode >= 400 && error.statusCode < 500;
+}
+
+function isStaleSession(error: { body?: { code?: string } }): boolean {
+  return error.body?.code === "SESSION_NOT_FRESH";
+}
+
+async function withUnlinkRefusals<T>(run: () => Promise<T>): Promise<T> {
   try {
     return await run();
   } catch (error) {
-    if (isAPIError(error) && error.statusCode >= 400 && error.statusCode < 500) {
-      // Better Auth's own refusals: a stale session, or its last-account guard.
-      const fresh = error.body?.code === "SESSION_NOT_FRESH";
-      throw new AccountError(
-        "accountId",
-        fresh
-          ? "Sign out and sign in again, then try once more. Changing sign-in methods needs a recent sign-in."
-          : (error.body?.message ?? error.message),
-      );
-    }
-    throw error;
+    if (!isRefusal(error)) throw error;
+    throw new AccountError(
+      "accountId",
+      isStaleSession(error) ? STALE_SESSION_MESSAGE : (error.body?.message ?? error.message),
+    );
+  }
+}
+
+async function withLinkRefusals<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    if (!isRefusal(error)) throw error;
+    throw new LinkRefused(isStaleSession(error) ? "session_not_fresh" : "link_refused");
   }
 }

@@ -3,7 +3,9 @@ import { readOutsideProviders } from "../server/outside-providers.ts";
 import {
   decideUnlink,
   linkableProviders,
+  linkRefusalMessage,
   methodsRequired,
+  STALE_SESSION_MESSAGE,
   unlinkRefusal,
 } from "../server/sign-in-methods.ts";
 
@@ -73,5 +75,21 @@ describe("linkableProviders", () => {
   it("offers providers enabled for linking that are not linked yet (D23)", () => {
     expect(linkableProviders(providers, [password]).map((p) => p.id)).toEqual(["google", "mock"]);
     expect(linkableProviders(providers, [password, google]).map((p) => p.id)).toEqual(["mock"]);
+  });
+});
+
+describe("linkRefusalMessage", () => {
+  it("names the reason for known codes", () => {
+    expect(linkRefusalMessage("account_already_linked_to_different_user")).toContain(
+      "already belongs to another account",
+    );
+    expect(linkRefusalMessage("session_not_fresh")).toBe(STALE_SESSION_MESSAGE);
+    expect(linkRefusalMessage("not_linkable")).toBe("That sign-in method cannot be linked.");
+  });
+
+  it("never echoes an unknown code", () => {
+    const message = linkRefusalMessage("<script>alert(1)</script>");
+    expect(message).not.toContain("script");
+    expect(linkRefusalMessage(undefined)).toBe(message);
   });
 });

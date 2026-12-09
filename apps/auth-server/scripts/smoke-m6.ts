@@ -429,6 +429,11 @@ async function main(): Promise<void> {
     "another user's identity is refused",
     location,
   );
+  response = await member.request("GET", location);
+  check(
+    (await response.text()).includes("already belongs to another account"),
+    "the account page says why the link was refused",
+  );
   check((await methods(member)).length === 2, "nothing was linked");
 
   const mockMethod = linked.find((m) => m.providerId === "mock");
