@@ -22,8 +22,8 @@ export default defineEnv({
   AUTH_OAUTH_RESOURCES: string().optional(),
   /**
    * Outside identity providers people may sign in with (SPEC 17, D23), separated by
-   * commas: `google`, `github`, `atproto` (Bluesky), or `mock` (local smoke tests only). Each may end in
-   * `:signin`, `:link` or `:both` (the default). None by default. Server/outside-providers.ts
+   * commas: `google`, `github`, `atproto` (Bluesky), `mastodon` (needs AUTH_MASTODON_INSTANCES) or
+   * `mock` (local smoke tests only). Each may end in `:signin`, `:link` or `:both` (the default). None by default. Server/outside-providers.ts
    * reads and checks it.
    */
   AUTH_OUTSIDE_PROVIDERS: string().optional(),
@@ -39,6 +39,15 @@ export default defineEnv({
    * Make one with `pnpm run secrets gen-jwk AUTH_ATPROTO_PRIVATE_KEY`.
    */
   AUTH_ATPROTO_PRIVATE_KEY: string().optional(),
+  /**
+   * The Mastodon servers people may sign in with, as host names separated by commas, for
+   * example `mastodon.social` (D28). Empty by default; `mastodon` in AUTH_OUTSIDE_PROVIDERS
+   * needs at least one. Needs Mastodon 4.3.0 or later. No client id or secret: Bouncer
+   * registers its own app on each server the first time it is used.
+   */
+  AUTH_MASTODON_INSTANCES: string().optional(),
+  /** The smoke test's mock Mastodon servers, a localhost origin such as `http://localhost:5192`. */
+  AUTH_MASTODON_MOCK_URL: string().optional(),
   /** The smoke test's mock Atmosphere network, a localhost origin such as `http://localhost:5191`. */
   AUTH_ATPROTO_MOCK_URL: string().optional(),
   /** The smoke test's mock provider, a localhost origin such as `http://localhost:5190`. */

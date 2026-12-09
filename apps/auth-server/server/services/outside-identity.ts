@@ -3,6 +3,7 @@
 // providers the pages may offer.
 
 import { isAPIError } from "better-auth/api";
+import { MASTODON_PROVIDER_ID } from "../mastodon-config.ts";
 import { readOutsideProviders, canSignIn, invitationCookie } from "../outside-providers.ts";
 import type { BouncerAuth } from "../void-auth.ts";
 import { AccountError, type AuthHeaders } from "./accounts.ts";
@@ -16,6 +17,13 @@ const ERROR_URL = `/login?${OUTSIDE_ERROR_PARAM}=1`;
 /** Shown when a Bluesky handle could not be resolved. Says nothing about Bouncer accounts. */
 export const HANDLE_ERROR = "That Bluesky handle could not be found. Check it and try again.";
 
+/** Shown when a Mastodon server is not allowed or could not be reached. */
+export const INSTANCE_ERROR =
+  "That Mastodon server is not one this site accepts, or it could not be reached. Try again later.";
+
+/** AccountError field for a Mastodon server that is not allowed or not reachable. */
+export const INSTANCE_FIELD = "instance";
+
 /** AccountError field for a handle the provider could not find; the pages show HANDLE_ERROR. */
 export const HANDLE_FIELD = "handle";
 
@@ -24,13 +32,15 @@ export interface ProviderButton {
   readonly label: string;
   /** Ask for a handle (Bluesky) before going to the provider. */
   readonly needsHandle: boolean;
+  /** Mastodon: the allowed servers (D28). One needs no choice; several are a list. */
+  readonly instances: readonly string[];
 }
 
 /** The providers enabled for sign-in (D23), for the login and sign-up pages. */
 export function signInProviders(env: Record<string, unknown>): ProviderButton[] {
   return readOutsideProviders(env)
     .filter(canSignIn)
-    .map(({ id, label, needsHandle }) => ({ id, label, needsHandle }));
+    .map(({ id, label, needsHandle, instances }) => ({ id, label, needsHandle, instances }));
 }
 
 /**
@@ -48,7 +58,13 @@ export async function startOutsideSignIn(
   auth: BouncerAuth,
   env: Record<string, unknown>,
   request: Request,
-  input: { provider: string; invitationId: string | null; signUp: boolean; handle?: string | null },
+  input: {
+    provider: string;
+    invitationId: string | null;
+    signUp: boolean;
+    handle?: string | null;
+    instance?: string | null;
+  },
 ): Promise<{ url: string; headers: AuthHeaders }> {
   const headers = request.headers;
   const provider = readOutsideProviders(env).find((p) => p.id === input.provider);
@@ -68,6 +84,24 @@ export async function startOutsideSignIn(
       auth.api.signInAtproto({
         body: {
           identifier: input.handle ?? "",
+          callbackURL: landing,
+          newUserCallbackURL: landing,
+          errorCallbackURL: ERROR_URL,
+          requestSignUp: invitation !== null,
+        },
+        headers,
+        returnHeaders: true,
+      }),
+    );
+    result.headers.append("set-cookie", invitationCookie(invitation, secure));
+    return { url: result.response.url, headers: result.headers };
+  }
+  if (provider.id === MASTODON_PROVIDER_ID) {
+    // Mastodon: allowlisted servers only (mastodon-plugin.ts).
+    const result = await withInstanceRefusal(() =>
+      auth.api.signInMastodon({
+        body: {
+          instance: input.instance ?? "",
           callbackURL: landing,
           newUserCallbackURL: landing,
           errorCallbackURL: ERROR_URL,
@@ -111,6 +145,18 @@ export async function withHandleRefusal<T>(run: () => Promise<T>): Promise<T> {
   } catch (error) {
     if (isAPIError(error) && error.statusCode === 400) {
       throw new AccountError(HANDLE_FIELD, HANDLE_ERROR);
+    }
+    throw error;
+  }
+}
+
+/** The Mastodon plugin answers 400 for a server that is not allowed or not reachable. */
+export async function withInstanceRefusal<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    if (isAPIError(error) && error.statusCode === 400) {
+      throw new AccountError(INSTANCE_FIELD, INSTANCE_ERROR);
     }
     throw error;
   }

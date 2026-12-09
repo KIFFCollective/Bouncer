@@ -96,6 +96,7 @@ export const actions = {
         provider: z.string().min(1).max(32),
         invitationId: z.string().trim().max(200).default(""),
         handle: z.string().trim().max(300).default(""),
+        instance: z.string().trim().max(253).default(""),
       }),
     );
     if (body === null) return c.redirect(linkErrorUrl(null, "not_linkable"), 303);
@@ -109,6 +110,7 @@ export const actions = {
           provider: body.provider,
           invitationId,
           handle: body.handle,
+          instance: body.instance,
         },
       );
       return redirectWithAuthHeaders(url, headers);

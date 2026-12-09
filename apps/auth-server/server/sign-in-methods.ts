@@ -75,7 +75,8 @@ export type LinkRefusalCode =
   | "not_linkable"
   | "session_not_fresh"
   | "link_refused"
-  | "handle_not_found";
+  | "handle_not_found"
+  | "instance_unavailable";
 
 /**
  * The message shown for a refused link (flow 3). `code` comes from the account page's
@@ -99,6 +100,8 @@ export function linkRefusalMessage(code: string | undefined): string {
       return "Linking was cancelled at the provider.";
     case "handle_not_found":
       return "That Bluesky handle could not be found. Check it and try again.";
+    case "instance_unavailable":
+      return "That Mastodon server is not one this site accepts, or it could not be reached. Try again later.";
     default:
       return "That method could not be linked. Try again, or sign out and sign in again first.";
   }

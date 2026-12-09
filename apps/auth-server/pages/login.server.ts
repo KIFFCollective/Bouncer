@@ -10,6 +10,7 @@ import {
 } from "../server/services/oauth.ts";
 import {
   HANDLE_FIELD,
+  INSTANCE_FIELD,
   OUTSIDE_ERROR_PARAM,
   signInProviders,
   startOutsideSignIn,
@@ -41,6 +42,8 @@ export const loader = defineHandler((c) => {
     outsideFailed: params.has(OUTSIDE_ERROR_PARAM),
     // A Bluesky handle that could not be found: the person's typing, so said plainly.
     handleFailed: params.get(OUTSIDE_ERROR_PARAM) === HANDLE_FIELD,
+    // A Mastodon server that is not allowed or not reachable.
+    instanceFailed: params.get(OUTSIDE_ERROR_PARAM) === INSTANCE_FIELD,
     invitationId: oauthQuery === null ? invitationId : null,
     // Not offered during an OAuth authorization yet: the signed query would have to
     // survive the round trip through the outside provider. Email and password work there.
@@ -83,6 +86,7 @@ export const actions = {
         provider: z.string().min(1).max(32),
         invitationId: z.string().trim().max(200).default(""),
         handle: z.string().trim().max(300).default(""),
+        instance: z.string().trim().max(253).default(""),
       }),
     );
     if (body === null) return c.redirect(`/login?${OUTSIDE_ERROR_PARAM}=1`, 303);
@@ -96,12 +100,14 @@ export const actions = {
           invitationId: readInvitationId(body.invitationId),
           signUp: false,
           handle: body.handle,
+          instance: body.instance,
         },
       );
       return redirectWithAuthHeaders(url, headers);
     } catch (error) {
       if (!(error instanceof AccountError)) throw error;
-      const code = error.field === HANDLE_FIELD ? HANDLE_FIELD : "1";
+      const code =
+        error.field === HANDLE_FIELD || error.field === INSTANCE_FIELD ? error.field : "1";
       const invitation = readInvitationId(body.invitationId);
       const keep = invitation === null ? "" : `&invitation=${encodeURIComponent(invitation)}`;
       return c.redirect(`/login?${OUTSIDE_ERROR_PARAM}=${code}${keep}`, 303);

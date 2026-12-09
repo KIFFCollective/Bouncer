@@ -2,7 +2,7 @@
   import { Form, useForm } from "@void/svelte";
   import type { Props } from "./login.server";
 
-  let { oauthQuery, failed, outsideFailed, handleFailed, providers, invitationId }: Props =
+  let { oauthQuery, failed, outsideFailed, handleFailed, instanceFailed, providers, invitationId }: Props =
     $props();
 
   // The invitation id is fixed for this page, so reading the initial prop is intended.
@@ -31,6 +31,11 @@
   {:else}
     {#if handleFailed}
       <p role="alert">That Bluesky handle could not be found. Check it and try again.</p>
+    {:else if instanceFailed}
+      <p role="alert">
+        That Mastodon server is not one this site accepts, or it could not be reached. Try again
+        later.
+      </p>
     {:else if outsideFailed}
       <p role="alert">
         That sign-in did not work. Use a method already linked to your account, or open your
@@ -59,7 +64,17 @@
               />
             </label>
           {/if}
-          <button>Sign in with {provider.label}</button>
+          {#if provider.instances.length === 1}
+          <input type="hidden" name="instance" value={provider.instances[0]} />
+          {:else if provider.instances.length > 1}
+          <label>
+            {provider.label} server
+            <select name="instance" required>
+              {#each provider.instances as host (host)}<option value={host}>{host}</option>{/each}
+            </select>
+          </label>
+          {/if}
+          <button>Sign in with {provider.label}{provider.instances.length === 1 ? ` (${provider.instances[0]})` : ""}</button>
         </form>
       {/each}
       <p>Or with your email and password:</p>

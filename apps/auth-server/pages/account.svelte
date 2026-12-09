@@ -122,7 +122,17 @@
             />
           </label>
         {/if}
-        <button>Link {provider.label}</button>
+        {#if provider.instances.length === 1}
+        <input type="hidden" name="instance" value={provider.instances[0]} />
+        {:else if provider.instances.length > 1}
+        <label>
+          {provider.label} server
+          <select name="instance" required>
+            {#each provider.instances as host (host)}<option value={host}>{host}</option>{/each}
+          </select>
+        </label>
+        {/if}
+        <button>Link {provider.label}{provider.instances.length === 1 ? ` (${provider.instances[0]})` : ""}</button>
       </form>
     {/each}
   </section>

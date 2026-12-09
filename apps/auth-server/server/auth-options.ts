@@ -8,6 +8,8 @@ import { ac, roles } from "./access-control.ts";
 import { ATPROTO_PATHS } from "./atproto-config.ts";
 import { atprotoSignIn } from "./atproto-plugin.ts";
 import { API_KEY_HTTP_PATHS, apiKeyConfigurations } from "./api-key-config.ts";
+import { MASTODON_PATHS } from "./mastodon-config.ts";
+import { mastodonSignIn } from "./mastodon-plugin.ts";
 import { oauthProviderOptions } from "./oauth-config.ts";
 import { accountLinkingFor, mockProviderPlugin, socialProvidersFor } from "./outside-config.ts";
 import {
@@ -19,6 +21,7 @@ import {
   withoutUpstreamTokens,
 } from "./outside-providers.ts";
 import { recordAudit } from "./services/audit.ts";
+import { d1MastodonApps } from "./services/mastodon-apps.ts";
 import {
   canCreateOrganization,
   decideSignUp,
@@ -53,6 +56,8 @@ const OUTSIDE_START_PATHS = [
   "/oauth2/link",
   ATPROTO_PATHS.signIn,
   ATPROTO_PATHS.link,
+  MASTODON_PATHS.signIn,
+  MASTODON_PATHS.link,
 ];
 
 /**
@@ -211,6 +216,13 @@ export function buildAuthOptions(
         origin: requestOrigin,
         privateKey: env.AUTH_ATPROTO_PRIVATE_KEY,
         email: OUTSIDE_PLACEHOLDER_EMAIL,
+      }),
+      // Same for Mastodon: 404 unless listed, and only allowlisted instances (D28).
+      mastodonSignIn({
+        provider: outsideProviders.find((provider) => provider.id === "mastodon") ?? null,
+        origin: requestOrigin,
+        email: OUTSIDE_PLACEHOLDER_EMAIL,
+        apps: d1MastodonApps,
       }),
       ...(mockProvider === null ? [] : [mockProvider]),
     ],
