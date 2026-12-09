@@ -1,16 +1,19 @@
 // M6 smoke test: sign-in with an outside identity (SPEC 17, S1), linking and unlinking
-// sign-in methods and invitations for existing accounts (S2), against a running auth
-// server and a mock OAuth provider this script serves itself. No real provider is called.
+// sign-in methods and invitations for existing accounts (S2), and Bluesky (atproto) sign-in
+// and linking (S3), against a running auth server, a mock OAuth provider and a mock
+// Atmosphere network this script serves itself. No real provider is called.
 //
 //   pnpm --filter auth-server dev                       (in one terminal)
 //   node apps/auth-server/scripts/smoke-m6.ts           (in another, after smoke-m1.ts)
 //
 // The auth server needs, in apps/auth-server/.env:
-//   AUTH_OUTSIDE_PROVIDERS=mock
+//   AUTH_OUTSIDE_PROVIDERS=mock,atproto
 //   AUTH_MOCK_PROVIDER_URL=http://localhost:5190
+//   AUTH_ATPROTO_MOCK_URL=http://localhost:5191
 //
 // Settings (environment variables), as in smoke-m1.ts:
-//   BASE_URL, BOOTSTRAP_EMAIL, BOOTSTRAP_PASSWORD, MOCK_PORT (default 5190)
+//   BASE_URL, BOOTSTRAP_EMAIL, BOOTSTRAP_PASSWORD, MOCK_PORT (default 5190),
+//   ATPROTO_MOCK_PORT (default 5191)
 //
 // The bootstrap administrator must exist already (smoke-m1.ts creates it). It creates real
 // accounts and an organization, so point it only at local or test servers.
@@ -18,12 +21,14 @@
 import { createHash, randomBytes } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 
+import { createMockAtproto } from "./mock-atproto.ts";
 import { pageData } from "./page-data.ts";
 
 const baseUrl = process.env.BASE_URL ?? "http://localhost:5180";
 const bootstrapEmail = process.env.BOOTSTRAP_EMAIL ?? "owner@example.com";
 const bootstrapPassword = process.env.BOOTSTRAP_PASSWORD ?? "smoke-test-password";
 const mockPort = Number(process.env.MOCK_PORT ?? "5190");
+const atprotoMockPort = Number(process.env.ATPROTO_MOCK_PORT ?? "5191");
 const runId = Date.now().toString(36);
 
 // ---------------------------------------------------------------------------------------
@@ -118,7 +123,39 @@ const mock = createServer((request, response) => {
 });
 
 // ---------------------------------------------------------------------------------------
+// Mock Atmosphere network (scripts/mock-atproto.ts). The auth server reaches it through
+// AUTH_ATPROTO_MOCK_URL; the browser stand-in calls it directly for the authorization page.
+
+const atproto = createMockAtproto();
+
+const atprotoServer = createServer((request, response) => {
+  void (async () => {
+    const headers = new Headers();
+    for (const [name, value] of Object.entries(request.headers)) {
+      if (typeof value === "string") headers.set(name, value);
+    }
+    const hasBody = request.method !== "GET" && request.method !== "HEAD";
+    const answer = await atproto.handle(
+      new Request(`http://localhost:${atprotoMockPort}${request.url ?? "/"}`, {
+        method: request.method ?? "GET",
+        headers,
+        body: hasBody ? await readBody(request) : null,
+      }),
+    );
+    response.writeHead(answer.status, Object.fromEntries(answer.headers));
+    response.end(Buffer.from(await answer.arrayBuffer()));
+  })();
+});
+
+/** True for the mock Atmosphere network's hosts. */
+function onAtproto(url: URL): boolean {
+  return url.hostname.endsWith(".atproto.test");
+}
+
+// ---------------------------------------------------------------------------------------
 // Browser stand-in and checks, as in smoke-m1.ts.
+
+let loopbackNoted = false;
 
 class Client {
   private readonly cookies = new Map<string, string>();
@@ -146,7 +183,19 @@ class Client {
       headers.set("content-type", "application/x-www-form-urlencoded");
       body = new URLSearchParams(options.form).toString();
     }
-    const response = await fetch(url, { method, headers, body, redirect: "manual" });
+    let response: Response;
+    try {
+      response = await fetch(url, { method, headers, body, redirect: "manual" });
+    } catch (error) {
+      // atproto loopback clients must redirect to 127.0.0.1, and the auth server bounces
+      // that to localhost (atproto-config.ts, loopbackBounce). Where the dev server only
+      // listens on ::1 (Windows), go to localhost directly, as the bounce would.
+      if (url.hostname !== "127.0.0.1") throw error;
+      if (!loopbackNoted) console.log("note: 127.0.0.1 not listening; skipping the bounce");
+      loopbackNoted = true;
+      url.hostname = "localhost";
+      return this.request(method, url.href, options);
+    }
     if (url.origin === new URL(baseUrl).origin) {
       for (const cookie of response.headers.getSetCookie()) {
         const [pair = ""] = cookie.split(";");
@@ -187,18 +236,44 @@ class Client {
     form: Record<string, string>,
   ): Promise<string> {
     nextIdentity = identity;
-    let response = await this.request("POST", page, { form: { provider: "mock", ...form } });
-    for (let hop = 0; hop < 5; hop++) {
+    const response = await this.request("POST", page, { form: { provider: "mock", ...form } });
+    const result = await this.follow(response);
+    nextIdentity = null;
+    return result;
+  }
+
+  /**
+   * Follows redirects as a browser would: to a provider, back to the auth server's
+   * callback, and to where the callback sends it. Returns the final location on the auth
+   * server. `stopAtCallback` returns the callback URL itself, unvisited.
+   */
+  async follow(response: Response, stopAtCallback = false): Promise<string> {
+    for (let hop = 0; hop < 6; hop++) {
       const location = response.headers.get("location");
       if (response.status < 300 || response.status >= 400 || location === null) break;
-      const next = new URL(location, response.url);
+      const next = new URL(location, response.url === "" ? baseUrl : response.url);
       const onAuth = next.origin === new URL(baseUrl).origin;
       // Stop at the auth server's own pages: the callback's destination.
       if (onAuth && !next.pathname.startsWith("/api/auth/")) return next.pathname + next.search;
-      response = await this.request("GET", next.href);
+      if (stopAtCallback && next.pathname === "/api/auth/atproto/callback") return next.href;
+      response = onAtproto(next)
+        ? await atproto.handle(new Request(next))
+        : await this.request("GET", next.href);
     }
-    nextIdentity = null;
     return `(no redirect to a page; status ${response.status})`;
+  }
+
+  /** Presses a Bluesky button with a handle and follows the redirects (see follow). */
+  async blueskySignIn(
+    handle: string,
+    page: "/login?outside" | "/sign-up?outside" | "/account?link",
+    form: Record<string, string> = {},
+    stopAtCallback = false,
+  ): Promise<string> {
+    const response = await this.request("POST", page, {
+      form: { provider: "atproto", handle, ...form },
+    });
+    return this.follow(response, stopAtCallback);
   }
 }
 
@@ -523,13 +598,176 @@ async function main(): Promise<void> {
   );
 
   check(tokenRequests > 0, "the mock provider was used");
+
+  // ---- M6 S3: Bluesky (atproto) sign-in, linking and unlinking.
+
+  // 16. The login page offers Bluesky, with a handle field.
+  response = await new Client().request("GET", "/login");
+  const loginPage = await response.text();
+  check(
+    loginPage.includes("Sign in with Bluesky") && loginPage.includes('name="handle"'),
+    "login page offers Bluesky with a handle field",
+  );
+  response = await new Client().request("GET", "/api/auth/sign-in/atproto");
+  check(
+    response.status === 404,
+    "Better Auth's HTTP start for atproto is off",
+    `${response.status}`,
+  );
+
+  // 17. An unknown Bluesky account without an invitation is refused (D21).
+  const blueStranger = atproto.addIdentity(`stranger-${runId}`);
+  const blueStrangerClient = new Client();
+  location = await blueStrangerClient.blueskySignIn(blueStranger.handle, "/login?outside");
+  check(refused(location), "unknown Bluesky account without an invitation is refused", location);
+  check((await blueStrangerClient.me()) === null, "no session for it");
+
+  // 18. A handle that does not resolve says so, and keeps the invitation.
+  location = await new Client().blueskySignIn(`nobody-${runId}.atproto.test`, "/login?outside");
+  check(location === "/login?outside_error=handle", "an unknown handle is reported", location);
+  response = await new Client().request("GET", location);
+  check(
+    (await response.text()).includes("handle could not be found"),
+    "the login page says the handle was not found",
+  );
+
+  // 19. An invited person signs up with Bluesky (flow 2) and lands on the invitation.
+  const blueEmail = `bluesky-${runId}@example.com`;
+  const blueInvitation = await invite(blueEmail);
+  const blueAlice = atproto.addIdentity(`alice-${runId}`);
+  const blueClient = new Client();
+  const revocationsBefore = atproto.stats.revocations;
+  location = await blueClient.blueskySignIn(blueAlice.handle, "/sign-up?outside", {
+    invitationId: blueInvitation ?? "",
+  });
+  check(
+    location === `/account?invitation=${blueInvitation}`,
+    "invited Bluesky account signs up and lands on its invitation",
+    location,
+  );
+  const blueUser = await blueClient.me();
+  check(blueUser?.email === blueEmail, "the new user has the invitation's address");
+  check(blueUser?.emailVerified === false, "the address is not marked verified (D21)");
+  const blueMethods = await methods(blueClient);
+  check(
+    blueMethods.length === 1 &&
+      blueMethods[0]?.providerId === "atproto" &&
+      (blueMethods[0] as { accountId?: string }).accountId === blueAlice.did,
+    "the sign-in method is keyed on the DID, not the handle (D18)",
+    JSON.stringify(blueMethods),
+  );
+  check(
+    atproto.stats.revocations > revocationsBefore,
+    "the upstream grant is revoked after the callback (D24)",
+  );
+  response = await blueClient.request("GET", "/account");
+  check((await response.text()).includes(blueAlice.did), "the account page shows the DID");
+
+  // 20. Signing out, then in again with Bluesky, gives the same user (flow 1).
+  await blueClient.request("POST", "/account?signOut", { json: {} });
+  location = await blueClient.blueskySignIn(blueAlice.handle, "/login?outside");
+  check(location === "/account", "the Bluesky account signs in again", location);
+  check((await blueClient.me())?.id === blueUser?.id, "it is the same user");
+
+  // 21. The authorization server cannot sign in someone else. A server reporting alice's
+  //     DID (which lives on another server) is refused once the DID is re-resolved, and
+  //     one reporting a different account than the sign-in was for is refused too.
+  const blueMallory = atproto.addIdentity(`mallory-${runId}`, "pds2");
+  atproto.setNext({ sub: blueAlice.did });
+  const mallory = new Client();
+  location = await mallory.blueskySignIn(blueMallory.handle, "/login?outside");
+  check(refused(location), "a DID from another authorization server is refused", location);
+  check((await mallory.me()) === null, "no session from the wrong authorization server");
+  const blueBob = atproto.addIdentity(`bob-${runId}`);
+  atproto.setNext({ sub: blueAlice.did });
+  location = await mallory.blueskySignIn(blueBob.handle, "/login?outside");
+  check(refused(location), "a different account than requested is refused", location);
+  check((await mallory.me()) === null, "no session for the swapped account");
+
+  // 22. A callback only works once, and only in the browser that started it (login CSRF).
+  const starter = new Client();
+  const callbackUrl = await starter.blueskySignIn(blueAlice.handle, "/login?outside", {}, true);
+  const victim = new Client();
+  location = await victim.follow(
+    new Response(null, { status: 302, headers: { location: callbackUrl } }),
+  );
+  check(refused(location), "a callback from another browser is refused", location);
+  check((await victim.me()) === null, "no session for the other browser");
+  location = await starter.follow(
+    new Response(null, { status: 302, headers: { location: callbackUrl } }),
+  );
+  check(location === "/account", "the starting browser completes the sign-in", location);
+  location = await starter.follow(
+    new Response(null, { status: 302, headers: { location: callbackUrl } }),
+  );
+  check(refused(location), "the same callback cannot be used twice", location);
+
+  // 23. Cancelling at the authorization server goes back to the login page.
+  atproto.setNext({ deny: true });
+  location = await new Client().blueskySignIn(blueAlice.handle, "/login?outside");
+  check(refused(location), "a cancelled Bluesky sign-in is refused", location);
+
+  // 24. A member with a password links Bluesky (flow 3), signs in with it, and removes it
+  //     (flow 4).
+  response = await member.request("GET", "/account");
+  check((await response.text()).includes("Link Bluesky"), "account page offers linking Bluesky");
+  const blueMember = atproto.addIdentity(`member-${runId}`);
+  location = await member.blueskySignIn(blueMember.handle, "/account?link");
+  check(location === "/account", "member links a Bluesky account", location);
+  const memberBlue = (await methods(member)).find((m) => m.providerId === "atproto");
+  check(memberBlue !== undefined, "the member now has a Bluesky method");
+  location = await new Client().blueskySignIn(blueMember.handle, "/login?outside");
+  check(location === "/account", "the linked Bluesky account signs in", location);
+
+  // 25. A Bluesky account linked to someone else cannot be linked again (D18).
+  location = await member.blueskySignIn(blueAlice.handle, "/account?link");
+  check(
+    location.startsWith("/account?link_error=1"),
+    "another user's Bluesky account is refused",
+    location,
+  );
+  response = await member.request("GET", location);
+  check(
+    (await response.text()).includes("already belongs to another account"),
+    "the account page says why",
+  );
+
+  // 26. A handle that does not resolve is reported on the account page.
+  location = await member.blueskySignIn(`nobody-${runId}.atproto.test`, "/account?link");
+  check(
+    location === "/account?link_error=1&error=handle_not_found",
+    "an unknown handle is reported when linking",
+    location,
+  );
+
+  const memberBlueError = await unlinkError(member, memberBlue?.id);
+  check(memberBlueError === "", "member removes the Bluesky account", memberBlueError);
+  location = await new Client().blueskySignIn(blueMember.handle, "/login?outside");
+  check(refused(location), "the removed Bluesky account no longer signs in", location);
+
+  // 27. The Bluesky user's only method cannot be removed (D22), and another provider whose
+  //     email equals the Bluesky user's address cannot take the account over (D18, D20).
+  const blueLast = await unlinkError(blueClient, blueMethods[0]?.id);
+  check(blueLast.includes("only way to sign in"), "the last Bluesky method stays", blueLast);
+  const copycat = new Client();
+  location = await copycat.outsideSignIn(
+    { sub: `copycat-${runId}`, email: blueEmail, name: "Copycat" },
+    "/login?outside",
+    {},
+  );
+  check(refused(location), "another provider with the Bluesky user's email is refused", location);
+  check((await copycat.me()) === null, "no session for it");
+
+  check(atproto.stats.tokensIssued > 0, "the mock Atmosphere network was used");
 }
 
 await new Promise<void>((resolve) => mock.listen(mockPort, resolve));
+await new Promise<void>((resolve) => atprotoServer.listen(atprotoMockPort, resolve));
 try {
   await main();
 } finally {
   mock.close();
+  atprotoServer.close();
 }
 
 if (failures > 0) {
