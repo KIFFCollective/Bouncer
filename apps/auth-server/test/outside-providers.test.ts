@@ -6,6 +6,7 @@ import {
   decideOutsideSignUp,
   invitationCookie,
   MOCK_CLIENT,
+  OUTSIDE_CALLBACK_PATHS,
   readInvitationCookie,
   readOutsideProviders,
   withoutUpstreamTokens,
@@ -100,6 +101,81 @@ describe("readOutsideProviders: atproto (M6 S3)", () => {
   });
 });
 
+describe("readOutsideProviders: mastodon (M6 S5, D28)", () => {
+  it("needs the instance allowlist and has no client secret of its own", () => {
+    const [mastodon] = readOutsideProviders({
+      AUTH_OUTSIDE_PROVIDERS: "mastodon",
+      AUTH_MASTODON_INSTANCES: "Mastodon.Social, mastodon.social ",
+    });
+    expect(mastodon).toMatchObject({
+      id: "mastodon",
+      mode: "both",
+      label: "Mastodon",
+      needsHandle: false,
+      instances: ["mastodon.social"],
+      baseUrl: null,
+    });
+  });
+
+  it("is refused with an empty or missing allowlist (fail closed)", () => {
+    for (const instances of [undefined, "", " , "]) {
+      expect(() =>
+        readOutsideProviders({
+          AUTH_OUTSIDE_PROVIDERS: "mastodon",
+          AUTH_MASTODON_INSTANCES: instances,
+        }),
+      ).toThrow(AuthSettingsError);
+    }
+  });
+
+  it("refuses entries that are not plain host names", () => {
+    for (const instances of [
+      "https://mastodon.social",
+      "mastodon.social/path",
+      "a b.social",
+      "localhost",
+      "m.social:443",
+    ]) {
+      expect(() =>
+        readOutsideProviders({
+          AUTH_OUTSIDE_PROVIDERS: "mastodon",
+          AUTH_MASTODON_INSTANCES: instances,
+        }),
+      ).toThrow(AuthSettingsError);
+    }
+  });
+
+  it("keeps the mock domain and real servers apart", () => {
+    const env = {
+      AUTH_OUTSIDE_PROVIDERS: "mastodon",
+      AUTH_MASTODON_MOCK_URL: "http://localhost:5192",
+    };
+    expect(
+      readOutsideProviders({ ...env, AUTH_MASTODON_INSTANCES: "a.mastodon.test" })[0],
+    ).toMatchObject({ instances: ["a.mastodon.test"], baseUrl: "http://localhost:5192" });
+    expect(() =>
+      readOutsideProviders({ ...env, AUTH_MASTODON_INSTANCES: "mastodon.social" }),
+    ).toThrow(AuthSettingsError);
+    expect(() =>
+      readOutsideProviders({
+        AUTH_OUTSIDE_PROVIDERS: "mastodon",
+        AUTH_MASTODON_INSTANCES: "a.mastodon.test",
+      }),
+    ).toThrow(AuthSettingsError);
+    expect(() =>
+      readOutsideProviders({
+        ...env,
+        AUTH_MASTODON_MOCK_URL: "https://mastodon.social",
+        AUTH_MASTODON_INSTANCES: "a.mastodon.test",
+      }),
+    ).toThrow(AuthSettingsError);
+  });
+
+  it("sends the callback through the invite-only hook", () => {
+    expect(OUTSIDE_CALLBACK_PATHS.has("/mastodon/callback")).toBe(true);
+  });
+});
+
 describe("provider modes", () => {
   const base = {
     id: "google",
@@ -108,6 +184,7 @@ describe("provider modes", () => {
     clientSecret: "",
     baseUrl: null,
     needsHandle: false,
+    instances: [],
   };
   it("separates sign-in from linking (D23)", () => {
     expect(canSignIn({ ...base, id: "google", mode: "signin" })).toBe(true);
