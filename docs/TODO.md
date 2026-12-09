@@ -45,10 +45,6 @@ Open work. **[Agent]** items a coding agent can do. **[Operator]** items need th
 - [ ] **[Operator]** Check that a demo.kiff.website access token carries the
       `https://demo.kiff.website` audience: sign in to demo.kiff.website through OAuth and
       call its API with the Bearer token. An agent cannot get a production token alone.
-- [ ] **[Operator]** Deploy M6 S2: `pnpm run deploy` in `apps/auth-server`. No new
-      secrets or migrations. Then on the account page link GitHub to a Google account,
-      sign in with it, and remove it again; and, as an organization owner with one method,
-      check the warning and that removing a second method is refused.
 - [ ] **[Operator]** Before M6 S4: the allowlist of Mastodon instances and IndieAuth
       domains (D28).
 - [ ] **[Operator]** Later: add an npm automation token for `@kiffcollective` to CI
