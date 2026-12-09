@@ -1,19 +1,22 @@
 // M6 smoke test: sign-in with an outside identity (SPEC 17, S1), linking and unlinking
-// sign-in methods and invitations for existing accounts (S2), and Bluesky (atproto) sign-in
-// and linking (S3), against a running auth server, a mock OAuth provider and a mock
-// Atmosphere network this script serves itself. No real provider is called.
+// sign-in methods and invitations for existing accounts (S2), Bluesky (atproto) sign-in and
+// linking (S3), and Mastodon sign-in and linking (S5), against a running auth server, a mock
+// OAuth provider, a mock Atmosphere network and mock Mastodon instances this script serves
+// itself. No real provider is called.
 //
 //   pnpm --filter auth-server dev                       (in one terminal)
 //   node apps/auth-server/scripts/smoke-m6.ts           (in another, after smoke-m1.ts)
 //
 // The auth server needs, in apps/auth-server/.env:
-//   AUTH_OUTSIDE_PROVIDERS=mock,atproto
+//   AUTH_OUTSIDE_PROVIDERS=mock,atproto,mastodon
 //   AUTH_MOCK_PROVIDER_URL=http://localhost:5190
 //   AUTH_ATPROTO_MOCK_URL=http://localhost:5191
+//   AUTH_MASTODON_MOCK_URL=http://localhost:5192
+//   AUTH_MASTODON_INSTANCES=a.mastodon.test,b.mastodon.test,old.mastodon.test
 //
 // Settings (environment variables), as in smoke-m1.ts:
 //   BASE_URL, BOOTSTRAP_EMAIL, BOOTSTRAP_PASSWORD, MOCK_PORT (default 5190),
-//   ATPROTO_MOCK_PORT (default 5191)
+//   ATPROTO_MOCK_PORT (default 5191), MASTODON_MOCK_PORT (default 5192)
 //
 // The bootstrap administrator must exist already (smoke-m1.ts creates it). It creates real
 // accounts and an organization, so point it only at local or test servers.
@@ -22,6 +25,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 
 import { createMockAtproto } from "./mock-atproto.ts";
+import { createMockMastodon } from "./mock-mastodon.ts";
 import { pageData } from "./page-data.ts";
 
 const baseUrl = process.env.BASE_URL ?? "http://localhost:5180";
@@ -29,6 +33,7 @@ const bootstrapEmail = process.env.BOOTSTRAP_EMAIL ?? "owner@example.com";
 const bootstrapPassword = process.env.BOOTSTRAP_PASSWORD ?? "smoke-test-password";
 const mockPort = Number(process.env.MOCK_PORT ?? "5190");
 const atprotoMockPort = Number(process.env.ATPROTO_MOCK_PORT ?? "5191");
+const mastodonMockPort = Number(process.env.MASTODON_MOCK_PORT ?? "5192");
 const runId = Date.now().toString(36);
 
 // ---------------------------------------------------------------------------------------
@@ -147,6 +152,36 @@ const atprotoServer = createServer((request, response) => {
   })();
 });
 
+// ---------------------------------------------------------------------------------------
+// Mock Mastodon instances (scripts/mock-mastodon.ts), served the same way. The auth server
+// reaches them through AUTH_MASTODON_MOCK_URL; the browser stand-in calls them directly.
+
+const mastodon = createMockMastodon();
+
+const mastodonServer = createServer((request, response) => {
+  void (async () => {
+    const headers = new Headers();
+    for (const [name, value] of Object.entries(request.headers)) {
+      if (typeof value === "string") headers.set(name, value);
+    }
+    const hasBody = request.method !== "GET" && request.method !== "HEAD";
+    const answer = await mastodon.handle(
+      new Request(`http://localhost:${mastodonMockPort}${request.url ?? "/"}`, {
+        method: request.method ?? "GET",
+        headers,
+        body: hasBody ? await readBody(request) : null,
+      }),
+    );
+    response.writeHead(answer.status, Object.fromEntries(answer.headers));
+    response.end(Buffer.from(await answer.arrayBuffer()));
+  })();
+});
+
+/** True for the mock Mastodon instances' hosts. */
+function onMastodon(url: URL): boolean {
+  return url.hostname.endsWith(".mastodon.test");
+}
+
 /** True for the mock Atmosphere network's hosts. */
 function onAtproto(url: URL): boolean {
   return url.hostname.endsWith(".atproto.test");
@@ -256,6 +291,11 @@ class Client {
       // Stop at the auth server's own pages: the callback's destination.
       if (onAuth && !next.pathname.startsWith("/api/auth/")) return next.pathname + next.search;
       if (stopAtCallback && next.pathname === "/api/auth/atproto/callback") return next.href;
+      if (stopAtCallback && next.pathname === "/api/auth/mastodon/callback") return next.href;
+      if (onMastodon(next)) {
+        response = await mastodon.handle(new Request(next));
+        continue;
+      }
       response = onAtproto(next)
         ? await atproto.handle(new Request(next))
         : await this.request("GET", next.href);
@@ -272,6 +312,19 @@ class Client {
   ): Promise<string> {
     const response = await this.request("POST", page, {
       form: { provider: "atproto", handle, ...form },
+    });
+    return this.follow(response, stopAtCallback);
+  }
+
+  /** Presses a Mastodon button for an instance and follows the redirects (see follow). */
+  async mastodonSignIn(
+    instance: string,
+    page: "/login?outside" | "/sign-up?outside" | "/account?link",
+    form: Record<string, string> = {},
+    stopAtCallback = false,
+  ): Promise<string> {
+    const response = await this.request("POST", page, {
+      form: { provider: "mastodon", instance, ...form },
     });
     return this.follow(response, stopAtCallback);
   }
@@ -759,15 +812,233 @@ async function main(): Promise<void> {
   check((await copycat.me()) === null, "no session for it");
 
   check(atproto.stats.tokensIssued > 0, "the mock Atmosphere network was used");
+
+  // ---- M6 S5: Mastodon sign-in, linking and unlinking, allowlisted instances only (D28).
+
+  const instanceA = "a.mastodon.test";
+  const instanceB = "b.mastodon.test";
+
+  // 28. The login page offers Mastodon with the allowed instances; Better Auth's HTTP start
+  //     is off.
+  response = await new Client().request("GET", "/login");
+  const loginWithMastodon = await response.text();
+  check(
+    loginWithMastodon.includes("Sign in with Mastodon") &&
+      loginWithMastodon.includes('name="instance"') &&
+      loginWithMastodon.includes(instanceA) &&
+      loginWithMastodon.includes(instanceB),
+    "login page offers Mastodon with the allowed instances",
+  );
+  response = await new Client().request("GET", "/api/auth/sign-in/mastodon");
+  check(
+    response.status === 404,
+    "Better Auth's HTTP start for Mastodon is off",
+    `${response.status}`,
+  );
+
+  // 29. An unknown Mastodon account without an invitation is refused (D21).
+  const mastoStranger = mastodon.addAccount(instanceA, `stranger-${runId}`);
+  mastodon.setNext({ account: mastoStranger });
+  const mastoStrangerClient = new Client();
+  location = await mastoStrangerClient.mastodonSignIn(instanceA, "/login?outside");
+  check(refused(location), "unknown Mastodon account without an invitation is refused", location);
+  check((await mastoStrangerClient.me()) === null, "no session for it");
+
+  // 30. An instance that is not on the allowlist is never contacted (D28), and neither is
+  //     one older than Mastodon 4.3.
+  const registrationsBefore = mastodon.stats.registrations;
+  location = await new Client().mastodonSignIn(`evil.mastodon.test`, "/login?outside");
+  check(
+    location === "/login?outside_error=instance",
+    "an instance off the allowlist is refused",
+    location,
+  );
+  location = await new Client().mastodonSignIn("mastodon.social", "/login?outside");
+  check(
+    location === "/login?outside_error=instance",
+    "a real instance off the allowlist is refused",
+    location,
+  );
+  response = await new Client().request("GET", "/login?outside_error=instance");
+  check(
+    (await response.text()).includes("not one this site accepts"),
+    "the login page says the instance is not accepted",
+  );
+  mastodon.setOld("old.mastodon.test");
+  location = await new Client().mastodonSignIn("old.mastodon.test", "/login?outside");
+  check(
+    location === "/login?outside_error=instance",
+    "an instance older than 4.3 is refused",
+    location,
+  );
+  check(
+    mastodon.stats.registrations === registrationsBefore,
+    "no app was registered on a refused instance",
+  );
+
+  // 31. An invited person signs up with Mastodon (flow 2) and lands on the invitation. The
+  //     key is the instance and the account id, and the app was registered on first use.
+  const mastoEmail = `mastodon-${runId}@example.com`;
+  const mastoInvitation = await invite(mastoEmail);
+  const mastoAlice = mastodon.addAccount(instanceA, `alice-${runId}`);
+  const mastoClient = new Client();
+  const revokedBefore = mastodon.stats.revocations;
+  mastodon.setNext({ account: mastoAlice });
+  location = await mastoClient.mastodonSignIn(instanceA, "/sign-up?outside", {
+    invitationId: mastoInvitation ?? "",
+  });
+  check(
+    location === `/account?invitation=${mastoInvitation}`,
+    "invited Mastodon account signs up and lands on its invitation",
+    location,
+  );
+  const mastoUser = await mastoClient.me();
+  check(mastoUser?.email === mastoEmail, "the new user has the invitation's address");
+  check(mastoUser?.emailVerified === false, "the address is not marked verified (D21)");
+  const mastoMethods = await methods(mastoClient);
+  check(
+    mastoMethods.length === 1 &&
+      mastoMethods[0]?.providerId === "mastodon" &&
+      (mastoMethods[0] as { accountId?: string }).accountId === `${instanceA}/${mastoAlice.id}`,
+    "the sign-in method is keyed on the instance and account id (D18)",
+    JSON.stringify(mastoMethods),
+  );
+  check(mastodon.stats.revocations > revokedBefore, "the upstream token is revoked (D24)");
+  response = await mastoClient.request("GET", "/account");
+  check(
+    (await response.text()).includes(`${instanceA}/${mastoAlice.id}`),
+    "the account page shows the instance and account id",
+  );
+
+  // 32. Signing out, then in again with Mastodon, gives the same user (flow 1), reusing the app.
+  await mastoClient.request("POST", "/account?signOut", { json: {} });
+  const registrationsBeforeAgain = mastodon.stats.registrations;
+  mastodon.setNext({ account: mastoAlice });
+  location = await mastoClient.mastodonSignIn(instanceA, "/login?outside");
+  check(location === "/account", "the Mastodon account signs in again", location);
+  check((await mastoClient.me())?.id === mastoUser?.id, "it is the same user");
+  check(mastodon.stats.registrations === registrationsBeforeAgain, "the registered app is reused");
+
+  // 33. The same account id on another instance is another identity (D18).
+  let mastoOther = mastodon.addAccount(instanceB, `alice-${runId}`);
+  while (Number(mastoOther.id) < Number(mastoAlice.id)) {
+    mastoOther = mastodon.addAccount(instanceB, `alice-${runId}`);
+  }
+  check(mastoOther.id === mastoAlice.id, "the other instance hands out the same id");
+  mastodon.setNext({ account: mastoOther });
+  const impostor = new Client();
+  location = await impostor.mastodonSignIn(instanceB, "/login?outside");
+  check(refused(location), "the same id on another instance does not sign in", location);
+  check((await impostor.me()) === null, "no session for it");
+
+  // 34. A callback only works once, and only in the browser that started it (login CSRF).
+  mastodon.setNext({ account: mastoAlice });
+  const mastoStarter = new Client();
+  const mastoCallback = await mastoStarter.mastodonSignIn(instanceA, "/login?outside", {}, true);
+  const mastoVictim = new Client();
+  location = await mastoVictim.follow(
+    new Response(null, { status: 302, headers: { location: mastoCallback } }),
+  );
+  check(refused(location), "a Mastodon callback from another browser is refused", location);
+  check((await mastoVictim.me()) === null, "no session for the other browser");
+  location = await mastoStarter.follow(
+    new Response(null, { status: 302, headers: { location: mastoCallback } }),
+  );
+  check(location === "/account", "the starting browser completes the sign-in", location);
+  location = await mastoStarter.follow(
+    new Response(null, { status: 302, headers: { location: mastoCallback } }),
+  );
+  check(refused(location), "the same Mastodon callback cannot be used twice", location);
+
+  // 35. Cancelling at the instance goes back to the login page.
+  mastodon.setNext({ deny: true });
+  location = await new Client().mastodonSignIn(instanceA, "/login?outside");
+  check(refused(location), "a cancelled Mastodon sign-in is refused", location);
+
+  // 36. An instance that forgot the app mid-flow (an administrator removed it) refuses the
+  //     token request once; the next sign-in registers a new app and works.
+  mastodon.setNext({ account: mastoAlice });
+  const forgetter = new Client();
+  const forgetCallback = await forgetter.mastodonSignIn(instanceA, "/login?outside", {}, true);
+  mastodon.forgetApps(instanceA);
+  const registrationsBeforeForget = mastodon.stats.registrations;
+  location = await forgetter.follow(
+    new Response(null, { status: 302, headers: { location: forgetCallback } }),
+  );
+  check(refused(location), "an app the instance forgot is refused", location);
+  mastodon.setNext({ account: mastoAlice });
+  const healed = new Client();
+  location = await healed.mastodonSignIn(instanceA, "/login?outside");
+  check(location === "/account", "the next sign-in registers a new app and works", location);
+  check(mastodon.stats.registrations === registrationsBeforeForget + 1, "a new app was registered");
+
+  // 37. A member with a password links Mastodon (flow 3), signs in with it, and removes it
+  //     (flow 4).
+  response = await member.request("GET", "/account");
+  check((await response.text()).includes("Link Mastodon"), "account page offers linking Mastodon");
+  const mastoMember = mastodon.addAccount(instanceB, `member-${runId}`);
+  mastodon.setNext({ account: mastoMember });
+  location = await member.mastodonSignIn(instanceB, "/account?link");
+  check(location === "/account", "member links a Mastodon account", location);
+  const memberMasto = (await methods(member)).find((m) => m.providerId === "mastodon");
+  check(memberMasto !== undefined, "the member now has a Mastodon method");
+  mastodon.setNext({ account: mastoMember });
+  location = await new Client().mastodonSignIn(instanceB, "/login?outside");
+  check(location === "/account", "the linked Mastodon account signs in", location);
+
+  // 38. A Mastodon account linked to someone else cannot be linked again (D18), and an
+  //     instance off the allowlist cannot be linked.
+  mastodon.setNext({ account: mastoAlice });
+  location = await member.mastodonSignIn(instanceA, "/account?link");
+  check(
+    location.startsWith("/account?link_error=1"),
+    "another user's Mastodon account is refused",
+    location,
+  );
+  response = await member.request("GET", location);
+  check(
+    (await response.text()).includes("already belongs to another account"),
+    "the account page says why",
+  );
+  location = await member.mastodonSignIn("evil.mastodon.test", "/account?link");
+  check(
+    location === "/account?link_error=1&error=instance_unavailable",
+    "an instance off the allowlist cannot be linked",
+    location,
+  );
+
+  const memberMastoError = await unlinkError(member, memberMasto?.id);
+  check(memberMastoError === "", "member removes the Mastodon account", memberMastoError);
+  mastodon.setNext({ account: mastoMember });
+  location = await new Client().mastodonSignIn(instanceB, "/login?outside");
+  check(refused(location), "the removed Mastodon account no longer signs in", location);
+
+  // 39. The Mastodon user's only method cannot be removed (D22), and another provider whose
+  //     email equals the Mastodon user's address cannot take the account over (D18, D20).
+  //     Mastodon gives no verified email; Bouncer never reads one.
+  const mastoLast = await unlinkError(mastoClient, mastoMethods[0]?.id);
+  check(mastoLast.includes("only way to sign in"), "the last Mastodon method stays", mastoLast);
+  const mastoCopycat = new Client();
+  location = await mastoCopycat.outsideSignIn(
+    { sub: `masto-copycat-${runId}`, email: mastoEmail, name: "Copycat" },
+    "/login?outside",
+    {},
+  );
+  check(refused(location), "another provider with the Mastodon user's email is refused", location);
+  check((await mastoCopycat.me()) === null, "no session for it");
+
+  check(mastodon.stats.tokensIssued > 0, "the mock Mastodon instances were used");
 }
 
 await new Promise<void>((resolve) => mock.listen(mockPort, resolve));
 await new Promise<void>((resolve) => atprotoServer.listen(atprotoMockPort, resolve));
+await new Promise<void>((resolve) => mastodonServer.listen(mastodonMockPort, resolve));
 try {
   await main();
 } finally {
   mock.close();
   atprotoServer.close();
+  mastodonServer.close();
 }
 
 if (failures > 0) {

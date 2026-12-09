@@ -203,7 +203,7 @@ describe("sign-in", () => {
     expect(back.state).toBe(state);
     const identity = await completeSignIn(server, app, back.code ?? "", verifier, mock.fetch);
     expect(identity).toEqual({
-      accountId: "a.mastodon.test/1000",
+      accountId: `a.mastodon.test/${alice.id}`,
       name: "@alice@a.mastodon.test",
     });
     // Only the proof is kept (D24): the token is revoked after the account is read.
@@ -213,16 +213,18 @@ describe("sign-in", () => {
   it("gives accounts with the same id on two instances different keys", async () => {
     const mock = createMockMastodon();
     const keys: string[] = [];
+    let first: { id: string } | undefined;
     for (const host of ["a.mastodon.test", "b.mastodon.test"]) {
       const account = mock.addAccount(host, "alice");
-      expect(account.id).toBe("1000");
+      expect(account.id).toBe(first?.id ?? account.id);
+      first ??= account;
       const { server, app, verifier, url } = await begin(mock, host);
       mock.setNext({ account });
       const back = await authorize(mock, url);
       const identity = await completeSignIn(server, app, back.code ?? "", verifier, mock.fetch);
       keys.push(identity.accountId);
     }
-    expect(keys).toEqual(["a.mastodon.test/1000", "b.mastodon.test/1000"]);
+    expect(keys).toEqual([`a.mastodon.test/${first?.id}`, `b.mastodon.test/${first?.id}`]);
   });
 
   it("refuses a wrong PKCE verifier, and a code used twice", async () => {

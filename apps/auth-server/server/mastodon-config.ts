@@ -338,7 +338,8 @@ export interface MastodonIdentity {
 
 /** Mastodon ids are strings of digits today, but documented only as opaque strings. */
 const ACCOUNT_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
-const USERNAME_PATTERN = /^[A-Za-z0-9_]{1,64}$/;
+/** Only the display name uses it, so an odd one falls back to the key instead of refusing. */
+const USERNAME_PATTERN = /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}$/;
 
 /**
  * Exchanges the code (with the PKCE verifier) for an access token, reads the account with
@@ -389,9 +390,7 @@ export async function completeSignIn(
     if (
       account.status !== 200 ||
       typeof body.id !== "string" ||
-      !ACCOUNT_ID_PATTERN.test(body.id) ||
-      typeof body.username !== "string" ||
-      !USERNAME_PATTERN.test(body.username)
+      !ACCOUNT_ID_PATTERN.test(body.id)
     ) {
       throw new MastodonError(
         `${server.host}: account could not be read (${account.status})`,
@@ -400,7 +399,10 @@ export async function completeSignIn(
     }
     return {
       accountId: mastodonAccountId(server.host, body.id),
-      name: `@${body.username}@${server.host}`,
+      name:
+        typeof body.username === "string" && USERNAME_PATTERN.test(body.username)
+          ? `@${body.username}@${server.host}`
+          : `${server.host} account`,
     };
   } finally {
     // Best effort; the token is never stored either way.

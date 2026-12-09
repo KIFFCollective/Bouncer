@@ -5,8 +5,14 @@
 // Bouncer's flow: the client id and secret, the registered redirect URI and scope, the
 // PKCE verifier, and codes and tokens used once.
 //
-// Account ids are counted per instance, so two instances hand out the same id, as real
-// ones can: Bouncer must key on (host, id) (D18).
+// Apps are stateless: the client id carries the registration and the secret is an HMAC of it
+// under a fixed key. So an app registered in an earlier run is still known, as it would be
+// on a real instance whose database persists, and the smoke test can run again against a
+// local server that kept its stored apps. `forgetApps` removes every app registered so far.
+//
+// Account ids are counted per instance from a base that differs per run, so two instances
+// hand out the same id, as real ones can (Bouncer must key on (host, id), D18), while a
+// local server that kept an earlier run's accounts never sees an id twice.
 //
 // `handle(request)` answers one request; unit tests pass `fetch` as the client's fetch,
 // and smoke-m6.ts serves it on localhost for the auth server's mock mode
@@ -27,6 +33,35 @@ interface App {
   readonly clientSecret: string;
   readonly redirectUris: readonly string[];
   readonly scopes: readonly string[];
+}
+
+/** What a client id carries. `t` orders registrations against `forgetApps`. */
+interface AppClaims {
+  readonly h: string;
+  readonly t: number;
+  readonly n: string;
+  readonly r: readonly string[];
+  readonly s: readonly string[];
+}
+
+const APP_KEY = "mock-mastodon-app-key";
+
+function base64url(bytes: Uint8Array): string {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+}
+
+async function appSecret(clientId: string): Promise<string> {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(APP_KEY),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const mac = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(clientId));
+  return base64url(new Uint8Array(mac));
 }
 
 interface Grant {
@@ -86,7 +121,10 @@ async function sha256url(text: string): Promise<string> {
 }
 
 export function createMockMastodon(): MockMastodon {
-  const apps = new Map<string, Map<string, App>>();
+  /** When each instance last forgot its apps. */
+  const forgotten = new Map<string, number>();
+  let clock = Date.now();
+  const idBase = Math.floor(Date.now() / 1000);
   const accounts = new Map<string, MockMastodonAccount[]>();
   const grants = new Map<string, Grant>();
   const tokens = new Map<
@@ -97,18 +135,39 @@ export function createMockMastodon(): MockMastodon {
   let next: MockMastodonNext = null;
   const stats = { registrations: 0, tokensIssued: 0, revocations: 0, accountReads: 0 };
 
-  function appsOn(host: string): Map<string, App> {
-    let map = apps.get(host);
-    if (map === undefined) {
-      map = new Map();
-      apps.set(host, map);
-    }
-    return map;
+  async function register(
+    host: string,
+    redirectUris: readonly string[],
+    scopes: readonly string[],
+  ): Promise<App> {
+    clock = Math.max(clock + 1, Date.now());
+    const claims: AppClaims = { h: host, t: clock, n: random(), r: redirectUris, s: scopes };
+    const clientId = base64url(new TextEncoder().encode(JSON.stringify(claims)));
+    return { clientId, clientSecret: await appSecret(clientId), redirectUris, scopes };
   }
 
-  function client(host: string, params: URLSearchParams): App | null {
-    const app = appsOn(host).get(params.get("client_id") ?? "");
-    return app !== undefined && app.clientSecret === params.get("client_secret") ? app : null;
+  /** The app a client id names on this host, unless it was forgotten or is not ours. */
+  async function findApp(host: string, clientId: string): Promise<App | null> {
+    try {
+      const bytes = Uint8Array.from(atob(clientId.replaceAll("-", "+").replaceAll("_", "/")), (c) =>
+        c.charCodeAt(0),
+      );
+      const claims = JSON.parse(new TextDecoder().decode(bytes)) as AppClaims;
+      if (claims.h !== host || claims.t <= (forgotten.get(host) ?? 0)) return null;
+      return {
+        clientId,
+        clientSecret: await appSecret(clientId),
+        redirectUris: claims.r,
+        scopes: claims.s,
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  async function client(host: string, params: URLSearchParams): Promise<App | null> {
+    const app = await findApp(host, params.get("client_id") ?? "");
+    return app !== null && app.clientSecret === params.get("client_secret") ? app : null;
   }
 
   async function handle(request: Request): Promise<Response> {
@@ -148,13 +207,11 @@ export function createMockMastodon(): MockMastodon {
       if (typeof body?.client_name !== "string" || redirectUris.length === 0) {
         return json(422, { error: "Validation failed" });
       }
-      const app: App = {
-        clientId: random(),
-        clientSecret: random(),
+      const app = await register(
+        host,
         redirectUris,
-        scopes: typeof body.scopes === "string" ? body.scopes.split(" ") : ["read"],
-      };
-      appsOn(host).set(app.clientId, app);
+        typeof body.scopes === "string" ? body.scopes.split(" ") : ["read"],
+      );
       stats.registrations++;
       return json(200, {
         id: String(stats.registrations),
@@ -169,12 +226,12 @@ export function createMockMastodon(): MockMastodon {
 
     if (path === "/oauth/authorize") {
       const params = url.searchParams;
-      const app = appsOn(host).get(params.get("client_id") ?? "");
+      const app = await findApp(host, params.get("client_id") ?? "");
       const redirectUri = params.get("redirect_uri") ?? "";
       const scopes = (params.get("scope") ?? "read").split(" ");
       // A real instance shows an error page here, without redirecting.
       if (
-        app === undefined ||
+        app === null ||
         !app.redirectUris.includes(redirectUri) ||
         !scopes.every((scope) => app.scopes.includes(scope)) ||
         params.get("response_type") !== "code" ||
@@ -208,7 +265,7 @@ export function createMockMastodon(): MockMastodon {
 
     if (path === "/oauth/token" && request.method === "POST") {
       const params = new URLSearchParams(await request.text());
-      const app = client(host, params);
+      const app = await client(host, params);
       if (app === null) return json(401, { error: "invalid_client" });
       const code = params.get("code") ?? "";
       const grant = grants.get(code);
@@ -254,7 +311,7 @@ export function createMockMastodon(): MockMastodon {
 
     if (path === "/oauth/revoke" && request.method === "POST") {
       const params = new URLSearchParams(await request.text());
-      const app = client(host, params);
+      const app = await client(host, params);
       if (app === null) return json(403, { error: "unauthorized_client" });
       const token = params.get("token") ?? "";
       if (tokens.get(token)?.clientId === app.clientId) {
@@ -275,7 +332,7 @@ export function createMockMastodon(): MockMastodon {
       if (!host.endsWith(`.${DOMAIN}`))
         throw new Error(`mock mastodon: ${host} is not a mock host`);
       const list = accounts.get(host) ?? [];
-      const account = { host, id: String(1000 + list.length), username };
+      const account = { host, id: String(idBase + list.length), username };
       list.push(account);
       accounts.set(host, list);
       return account;
@@ -287,7 +344,7 @@ export function createMockMastodon(): MockMastodon {
       old.add(host);
     },
     forgetApps(host) {
-      apps.delete(host);
+      forgotten.set(host, clock);
     },
     handle,
     fetch: mockFetch as typeof fetch,
