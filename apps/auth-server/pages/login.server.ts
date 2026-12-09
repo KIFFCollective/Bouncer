@@ -22,9 +22,13 @@ const credentials = { email: z.email(), password: z.string().min(1).max(128) };
 // The OAuth provider sends people here mid-authorization with a signed query
 // (`...&sig=`). Then the form posts natively to `?authorize`, so the browser follows the
 // final redirect to the client itself (Void's client fetch cannot follow it cross-origin).
+// `?invitation=<id>`: a person who already has an account, sent here from an invitation
+// link (D27). After signing in they land on the account page, which offers the invitation
+// only if it is theirs. The id is not checked here, so the page reveals nothing about it.
 export const loader = defineHandler((c) => {
   const oauthQuery = signedOAuthQuery(c.req.url);
-  if (getUser() !== null && oauthQuery === null) return c.redirect("/account");
+  const invitationId = readInvitationId(c.req.query("invitation"));
+  if (getUser() !== null && oauthQuery === null) return c.redirect(accountPage(invitationId));
   const params = new URL(c.req.url).searchParams;
   // Better Auth's callback adds `error=<code>`, which the page ignores: it shows one
   // message for every outside failure (SPEC 17 flow 2). The code cannot reveal whether an
@@ -34,6 +38,7 @@ export const loader = defineHandler((c) => {
     oauthQuery,
     failed: params.has(LOGIN_ERROR_PARAM),
     outsideFailed: params.has(OUTSIDE_ERROR_PARAM),
+    invitationId: oauthQuery === null ? invitationId : null,
     // Not offered during an OAuth authorization yet: the signed query would have to
     // survive the round trip through the outside provider. Email and password work there.
     providers: oauthQuery === null ? signInProviders(c.env as Record<string, unknown>) : [],
@@ -41,9 +46,12 @@ export const loader = defineHandler((c) => {
 });
 
 export const actions = {
-  default: defineHandler.withValidator({ body: z.object(credentials) })(async (c, { body }) => {
-    const headers = await withFormErrors(() => signIn(getAuth(c), c.req.raw.headers, body));
-    return redirectWithAuthHeaders("/account", headers);
+  default: defineHandler.withValidator({
+    body: z.object({ ...credentials, invitationId: z.string().trim().max(200).default("") }),
+  })(async (c, { body }) => {
+    const { invitationId, ...input } = body;
+    const headers = await withFormErrors(() => signIn(getAuth(c), c.req.raw.headers, input));
+    return redirectWithAuthHeaders(accountPage(readInvitationId(invitationId)), headers);
   }),
 
   authorize: defineHandler(async (c) => {
@@ -66,14 +74,24 @@ export const actions = {
   // Sign in with a linked outside identity (SPEC 17 flow 1). A native form post, so the
   // browser follows the redirect to the provider itself.
   outside: defineHandler(async (c) => {
-    const body = await readForm(c, z.object({ provider: z.string().min(1).max(32) }));
+    const body = await readForm(
+      c,
+      z.object({
+        provider: z.string().min(1).max(32),
+        invitationId: z.string().trim().max(200).default(""),
+      }),
+    );
     if (body === null) return c.redirect(`/login?${OUTSIDE_ERROR_PARAM}=1`, 303);
     try {
       const { url, headers } = await startOutsideSignIn(
         getAuth(c),
         c.env as Record<string, unknown>,
         c.req.raw,
-        { provider: body.provider, invitationId: null },
+        {
+          provider: body.provider,
+          invitationId: readInvitationId(body.invitationId),
+          signUp: false,
+        },
       );
       return redirectWithAuthHeaders(url, headers);
     } catch (error) {
@@ -82,3 +100,14 @@ export const actions = {
     }
   }),
 };
+
+function readInvitationId(value: string | undefined): string | null {
+  const id = (value ?? "").trim().slice(0, 200);
+  return id === "" ? null : id;
+}
+
+function accountPage(invitationId: string | null): string {
+  return invitationId === null
+    ? "/account"
+    : `/account?invitation=${encodeURIComponent(invitationId)}`;
+}

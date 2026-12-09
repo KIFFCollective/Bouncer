@@ -46,6 +46,13 @@ export const SIGN_UP_REFUSED_CODE = "SIGN_UP_REFUSED";
 const OUTSIDE_START_PATHS = ["/sign-in/social", "/link-social", "/sign-in/oauth2", "/oauth2/link"];
 
 /**
+ * Better Auth's unlink endpoint. Off, so every removal goes through the account page,
+ * which applies the two-method rule for owners (D26) and writes the audit entry (D22).
+ * Better Auth's own guard only refuses the very last account.
+ */
+const UNLINK_PATHS = ["/unlink-account"];
+
+/**
  * The Better Auth configuration for this server. Void calls it per request with its own
  * defaults (database, secret, base URL); `defaults` is spread first because Void does
  * not deep merge (TECH_STACK 8.1).
@@ -78,6 +85,7 @@ export function buildAuthOptions(
       ...(defaults.disabledPaths ?? []),
       ...API_KEY_HTTP_PATHS,
       ...OUTSIDE_START_PATHS,
+      ...UNLINK_PATHS,
       "/token",
     ],
     socialProviders: socialProvidersFor(outsideProviders),

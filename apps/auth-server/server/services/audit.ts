@@ -1,11 +1,12 @@
-// The audit trail (SPEC 12). Every API key create and revoke writes one row. Only this
+// The audit trail (SPEC 12). Every API key create and revoke, and every sign-in method
+// linked or removed (D22), writes one row. Only this
 // server's pages can create or revoke keys (Better Auth's key endpoints are disabled), so
 // these calls see every change.
 
 import { db, desc, eq, inArray, or } from "void/db";
 import { auditEvent } from "../../db/schema.ts";
 
-export type AuditAction = "api_key.create" | "api_key.revoke" | "identity.link";
+export type AuditAction = "api_key.create" | "api_key.revoke" | "identity.link" | "identity.unlink";
 
 export interface AuditEntry {
   readonly action: AuditAction;

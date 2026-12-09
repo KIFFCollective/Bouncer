@@ -28,33 +28,38 @@ export function signInProviders(env: Record<string, unknown>): ProviderButton[] 
  * Starts an outside sign-in and returns the provider's authorization URL, plus the
  * `Set-Cookie` headers that tie the callback to this browser.
  *
- * With an invitation id, the callback may create the user (flow 2); the sign-up hook in
- * auth-options.ts checks the invitation then. Without one, only an already linked
- * identity can sign in (flow 1). The id travels in a short-lived cookie scoped to the
- * callback (see INVITATION_COOKIE); a sign-in without one clears any left over.
+ * From the sign-up page (`signUp: true`) with an invitation id, the callback may create
+ * the user (flow 2); the sign-up hook in auth-options.ts checks the invitation then. The
+ * id travels in a short-lived cookie scoped to the callback (see INVITATION_COOKIE).
+ * Otherwise only an already linked identity can sign in (flow 1), and any cookie left
+ * over is cleared. An invitation id on a plain sign-in only picks the landing page, so
+ * a person with an account can accept it after signing in (D27).
  */
 export async function startOutsideSignIn(
   auth: BouncerAuth,
   env: Record<string, unknown>,
   request: Request,
-  input: { provider: string; invitationId: string | null },
+  input: { provider: string; invitationId: string | null; signUp: boolean },
 ): Promise<{ url: string; headers: AuthHeaders }> {
   const headers = request.headers;
   const provider = readOutsideProviders(env).find((p) => p.id === input.provider);
   if (provider === undefined || !canSignIn(provider)) {
     throw new AccountError("provider", "That sign-in method is not available.");
   }
-  const invitation = input.invitationId;
+  const landing =
+    input.invitationId === null
+      ? "/account"
+      : `/account?invitation=${encodeURIComponent(input.invitationId)}`;
+  // Only flows started from the sign-up page with an invitation may create a user (D21).
+  const invitation = input.signUp ? input.invitationId : null;
   const result = await auth.api.signInSocial({
     body: {
       provider: provider.id,
-      // A new user may have an invitation waiting, so the account page shows it (D21).
-      callbackURL: "/account",
-      newUserCallbackURL:
-        invitation === null ? "/account" : `/account?invitation=${encodeURIComponent(invitation)}`,
+      // The account page shows the invitation, to a new user (D21) or an existing one (D27).
+      callbackURL: landing,
+      newUserCallbackURL: landing,
       errorCallbackURL: ERROR_URL,
       disableRedirect: true,
-      // Only flows started with an invitation may create a user (D21).
       requestSignUp: invitation !== null,
     },
     headers,

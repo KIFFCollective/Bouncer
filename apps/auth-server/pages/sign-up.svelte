@@ -74,5 +74,13 @@
     {/if}
     <button disabled={form.pending}>Create account</button>
   </Form>
-  <p>Already have an account? <a href="/login">Sign in</a>.</p>
+  {#if invitationId}
+    <!-- D27: a person with an account accepts the invitation after signing in. -->
+    <p>
+      Already have an account?
+      <a href={`/login?invitation=${encodeURIComponent(invitationId)}`}>Sign in to accept</a>.
+    </p>
+  {:else}
+    <p>Already have an account? <a href="/login">Sign in</a>.</p>
+  {/if}
 </main>
