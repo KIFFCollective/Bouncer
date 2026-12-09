@@ -13,10 +13,14 @@ import {
 } from "../server/services/accounts.ts";
 import {
   getSignInMethods,
+  LINK_ERROR_CODE_PARAM,
   LINK_ERROR_PARAM,
+  LinkRefused,
+  linkErrorUrl,
   startLink,
   unlink,
 } from "../server/services/sign-in-methods.ts";
+import { linkRefusalMessage } from "../server/sign-in-methods.ts";
 import { getAuth } from "../server/void-auth.ts";
 
 export type Props = Exclude<InferProps<typeof loader>, Response>;
@@ -40,8 +44,12 @@ export const loader = defineHandler(async (c) => {
     ...overview,
     invitationId: invitationId === "" ? null : invitationId,
     signInMethods,
-    // Better Auth's callback adds `error=<code>`; the page shows one message for any failure.
-    linkFailed: c.req.query(LINK_ERROR_PARAM) !== undefined,
+    // A refused link: the link action or Better Auth's callback adds `error=<code>`. Only
+    // known codes get their own message; the query text itself is never shown.
+    linkError:
+      c.req.query(LINK_ERROR_PARAM) === undefined
+        ? null
+        : linkRefusalMessage(c.req.query(LINK_ERROR_CODE_PARAM)),
     canCreateOrganization: canCreateOrganization(user.email, settings),
     // Setup is done once the administrator exists, so a token still set is a loose secret.
     setupTokenStillSet: canCreateOrganization(user.email, settings) && settings.setupToken !== null,
@@ -89,7 +97,7 @@ export const actions = {
         invitationId: z.string().trim().max(200).default(""),
       }),
     );
-    if (body === null) return c.redirect(`/account?${LINK_ERROR_PARAM}=1`, 303);
+    if (body === null) return c.redirect(linkErrorUrl(null, "not_linkable"), 303);
     const invitationId = body.invitationId === "" ? null : body.invitationId;
     try {
       const { url, headers } = await startLink(
@@ -103,8 +111,8 @@ export const actions = {
       );
       return redirectWithAuthHeaders(url, headers);
     } catch (error) {
-      if (!(error instanceof AccountError)) throw error;
-      return c.redirect(`/account?${LINK_ERROR_PARAM}=1`, 303);
+      if (!(error instanceof LinkRefused)) throw error;
+      return c.redirect(linkErrorUrl(invitationId, error.code), 303);
     }
   }),
 

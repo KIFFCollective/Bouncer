@@ -64,6 +64,38 @@ export function unlinkRefusal(reason: "not_found" | "last_method" | "role_needs_
   }
 }
 
+/** Shown when changing sign-in methods needs a more recent sign-in. */
+export const STALE_SESSION_MESSAGE =
+  "Sign out and sign in again, then try once more. Changing sign-in methods needs a recent sign-in.";
+
+/** Refusal codes the link action itself sends back to the account page. */
+export type LinkRefusalCode = "not_linkable" | "session_not_fresh" | "link_refused";
+
+/**
+ * The message shown for a refused link (flow 3). `code` comes from the account page's
+ * query: our own codes, or the `error` code Better Auth's callback appends. The query can
+ * be crafted by anyone, so only known codes map to fixed messages; its text (and Better
+ * Auth's `error_description`) is never shown.
+ */
+export function linkRefusalMessage(code: string | undefined): string {
+  switch (code) {
+    case "not_linkable":
+      return "That sign-in method cannot be linked.";
+    case "session_not_fresh":
+      return STALE_SESSION_MESSAGE;
+    case "account_already_linked_to_different_user":
+      return "That sign-in method already belongs to another account, so it cannot be linked to this one.";
+    case "email_does_not_match":
+      return "That sign-in method uses a different email address from this account.";
+    case "email_not_verified":
+      return "That sign-in method's email address is not verified with the provider.";
+    case "access_denied":
+      return "Linking was cancelled at the provider.";
+    default:
+      return "That method could not be linked. Try again, or sign out and sign in again first.";
+  }
+}
+
 /** Providers the user may link now (flow 3): enabled for linking (D23) and not linked yet. */
 export function linkableProviders(
   providers: readonly OutsideProvider[],

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { action, Form, useForm } from "@void/svelte";
+  import { actionErrorMessage } from "../server/action-errors";
   import type { Props } from "./account.server";
 
   let {
@@ -11,7 +12,7 @@
     signUpUrl,
     invitationId,
     signInMethods,
-    linkFailed,
+    linkError,
   }: Props = $props();
 
   const createForm = useForm(
@@ -28,14 +29,15 @@
 
   async function accept(invitationId: string) {
     const result = await action("/account?accept", { data: { invitationId } });
-    acceptError = result.ok ? null : result.error.message;
+    acceptError = result.ok ? null : actionErrorMessage(result.error);
   }
 
   let unlinkError = $state<string | null>(null);
 
   async function removeMethod(accountId: string) {
     const result = await action("/account?unlink", { data: { accountId } });
-    unlinkError = result.ok ? null : result.error.message;
+    // The server's own words (D22, D26, a stale session), not Void's "HTTP 422".
+    unlinkError = result.ok ? null : actionErrorMessage(result.error);
   }
 
   async function signOut() {
@@ -90,12 +92,7 @@
         does not lock you out of the organization. Add another method below.
       </p>
     {/if}
-    {#if linkFailed}
-      <p role="alert">
-        That method could not be linked. It may already belong to another account, or your
-        sign-in is too old: sign out, sign in again and retry.
-      </p>
-    {/if}
+    {#if linkError}<p role="alert">{linkError}</p>{/if}
     {#if unlinkError}<p role="alert">{unlinkError}</p>{/if}
     <ul>
       {#each signInMethods.methods as method (method.id)}
