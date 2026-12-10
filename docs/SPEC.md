@@ -4,6 +4,8 @@ Status: v0.10, 2026-12-09. Decisions confirmed, including D17 to D28 (outside id
 linking, section 17). M0 to M4 done, M6 S1 to S3 done (see `docs/roadmap/v1.md`).
 Usage and billing (section 18, D29 to D39) is accepted as planning only, outside v1
 (`docs/roadmap/usage.md`).
+Metrics (section 19, D40 to D48) is accepted as planning only, outside v1
+(`docs/roadmap/metrics.md`).
 
 ## 1. Purpose
 
@@ -143,6 +145,23 @@ Planning only: nothing is built. No payment provider is selected (section 18).
 | D37 | A past-due subject keeps access for 7 days. If the billing server is unreachable, expensive meters fail closed; an app may choose to fail open for cheap meters and backfill with the same idempotency keys | Fail closed (section 3) where it costs money; no outage for trivial counts | Grace length revisited when a real provider is chosen |
 | D38 | Apps call it through a new kit entry point, `@kiffcollective/bouncer-kit/usage`, with no new dependency | D9: small bundles; apps that do not meter do not load it | Revisit a separate package if it grows |
 | D39 | Exact counters use D1 with conditional updates. A Durable Object per organization only if D1 contention shows | Simplest, and the claim pattern KIFF apps already use | Whether Void supports app-defined Durable Objects is VERIFY |
+
+### Metrics decisions
+
+From the operator's answer to `docs/research/analytics-and-metrics.md` on 2026-12-09.
+Planning only: nothing is built (section 19).
+
+| ID  | Decision | Why | Cost or revisit when |
+| --- | -------- | --- | -------------------- |
+| D40 | Only deployments KIFF runs are measured. Self-hosted copies of KIFF products send nothing to KIFF, and the code has no switch for it | Opt-in is real only if doing nothing means no metrics path at all | Revisit only with a separate explicit opt-in and a published list of fields |
+| D41 | Server-side events and operational counts on KIFF-run deployments go to Cloudflare Analytics Engine, behind a provider-neutral package. Logs and traces use Workers Logs | Already on Cloudflare, one dataset per app, no new product | Analytics Engine billing is not live yet, so prices may change |
+| D42 | Web page analytics on KIFF-run pages use Cloudflare Web Analytics first. Traks is an optional later trial if custom events, funnels or MCP access are needed | Free, cookieless, nothing to deploy | Revisit when a question needs custom events |
+| D43 | Sundo is not used in KIFF products. If Traks is adopted, it is deployed from a pinned commit with wrangler into a separate Cloudflare account | Sundo's licence forbids publishing its code. The Traks wizard asks for broad account access | Sundo may still be looked at for the marketing website only |
+| D44 | The metrics package lives here as `packages/metrics`, `@kiffcollective/bouncer-metrics` (name open), MIT, with no dependencies. It imports neither `core` nor `kit` | Reuses this repo's npm publishing. AGPL apps can use an MIT package | Revisit a separate repo if it grows or gains non-Worker users |
+| D45 | Off by default: no `KIFF_METRICS` means a no-op sink, no network call, no binding and no resource. Turning it on needs the variable and its resource (binding or endpoint). End-user consent is a separate layer: identifier-free server counts on; per-account browser and dashboard sharing off until an adviser confirms; `Sec-GPC` and `DNT` respected | Self-hosters get the good path by doing nothing. A deployer's choice does not replace a person's | Consent defaults revisited after legal advice (TODO) |
+| D46 | Product events are kept 90 days and logs 7 days. Anything kept longer is aggregated first | Matches Analytics Engine's 3 months and the Workers Logs default | None expected |
+| D47 | Product analytics, operational metrics and billing usage stay apart. Metrics events never carry `orgId`, principal ids or ledger keys. The billing server never reads analytics data. Product and ops events use separate datasets | Analytics is approximate and short-lived; the ledger must be exact and audited (D29, D30) | An app that needs both makes two calls |
+| D48 | Better Watch Later gets no telemetry | Its manifest declares no data collection, which is part of why people install it | None |
 
 ## 5. Architecture
 
@@ -668,3 +687,48 @@ choices. Choosing one is an open operator decision, taken before milestone U3.
   rules for each product. None of these is settled here.
 - VERIFY before U1: whether Void supports app-defined Durable Objects (only needed if
   D39's upgrade path is used).
+
+## 19. Metrics (planned)
+
+Status: accepted by the operator 2026-12-09 as planning only (D40 to D48). Not in v1.
+Nothing is built. Milestones in `docs/roadmap/metrics.md`; research, candidate comparison
+(Sundo, Traks, Cloudflare products), code shapes and per-app events in
+`docs/research/analytics-and-metrics.md`. Nothing here changes `verify()`, `can()`,
+`Principal`, the credential formats or the usage ledger.
+
+### Three kinds of numbers
+
+| | Product analytics | Operational metrics | Billing usage (section 18) |
+| --- | --- | --- | --- |
+| Question | How is it used? | Is it healthy? | What does this organization owe or have left? |
+| Subject | Nobody (aggregate) | The deployment | The organization (D32) |
+| Accuracy | Sampling and loss are fine | Approximate is fine | Exact, idempotent, never sampled |
+| Store | Analytics Engine or a web tool | Workers Logs, Analytics Engine | Billing server D1 |
+| Optional | Yes, deployer and user | Deployer's choice, own account | Required wherever billing is on |
+
+### Package shape (not final)
+
+- `MetricsSink { enabled; record(event); flush() }`. `record` never throws and never
+  awaits; `flush` runs through `ctx.waitUntil`.
+- `createMetrics(env, catalog, { consent })` returns `noopSink` unless `KIFF_METRICS`
+  names a provider and its resource exists. A provider without its resource returns a
+  disabled sink and reports it on the app's health route; it never crashes the app.
+- Sinks: `console`, `analytics-engine` (binding `METRICS`), later `plausible` (endpoint
+  `KIFF_METRICS_ENDPOINT`, covers Traks and Plausible).
+- Each app declares a catalog of events with allowlisted props. No free text, user ids,
+  emails, IPs, file names or content.
+
+### Rules
+
+- No KIFF default endpoint exists in the code. Every sink writes to the deployer's own
+  account or to an endpoint the deployer typed in (D40).
+- No Analytics Engine binding in any committed default config: a binding fails deploys on
+  accounts without Analytics Engine enabled (code 10089). Apps check this in CI.
+- Every app's test suite runs with metrics off and outbound fetch blocked.
+
+### Open items (later, not now)
+
+- Legal points to confirm with an adviser (TODO): consent for cookieless trackers and for
+  a daily rotating IP and user agent hash; privacy notices for KIFF-run services; data
+  processing terms with Cloudflare; browser store rules if an extension ever collected data.
+- The package name.

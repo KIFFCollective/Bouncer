@@ -387,3 +387,12 @@ section 4.
   The other recommendations that do not depend on a provider are accepted as D31 to D39.
   Postarella stays out unless it decides to host. Tax and legal points are open items
   for later (TODO), not settled.
+- 2026-12-09: Metrics accepted by the operator as planning only, outside v1
+  (`docs/research/analytics-and-metrics.md`, SPEC section 19, `docs/roadmap/metrics.md`).
+  All nine recommendations in the report's section 9 are accepted as D40 to D48: only
+  KIFF-run deployments are measured and self-hosted copies send nothing; Analytics Engine
+  and Workers Logs behind a provider-neutral, off-by-default package in this repo;
+  Cloudflare Web Analytics for pages, Traks only as a later trial from source in a
+  separate account; no Sundo; 90 day retention; analytics, operations and billing kept
+  apart; no telemetry in Better Watch Later. Legal points are open items for later
+  (TODO), not settled.
