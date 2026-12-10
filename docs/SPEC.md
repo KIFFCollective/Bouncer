@@ -593,8 +593,9 @@ Answered by the operator 2026-11-21:
 
 ## 18. Usage and billing (planned)
 
-Status: accepted by the operator 2026-12-09 as planning only (D29 to D39). Not in v1.
-Nothing is built. Milestones in `docs/roadmap/usage.md`; research, provider comparison
+Status: accepted by the operator 2026-12-09 (D29 to D39). Not in v1. U1 is built
+(`apps/billing-server` with the `manual` provider and `bouncer-kit/usage`), not deployed;
+choices made while building are in `docs/DECISIONS.md`. Milestones in `docs/roadmap/usage.md`; research, provider comparison
 and per-app examples in `docs/research/quotas-and-billing.md`. Nothing here changes
 `verify()`, `can()`, `Principal` or the credential formats.
 
@@ -631,7 +632,7 @@ choices. Choosing one is an open operator decision, taken before milestone U3.
 | ---- | ----- | ------- |
 | Hard quota on a level (gauge) | current level + request <= cap; the level also goes down | Hoard stored bytes, repos |
 | Hard quota on a count per period | count in period + request <= cap | posts a month |
-| Prepaid credits | reserve before work, commit actual after, release on failure | Paparazzi sandbox seconds |
+| Prepaid credits | reserve before work, commit actual after, release on failure; never recorded after the fact | Paparazzi sandbox seconds |
 | Metered usage (postpaid) | record only; an optional spending cap makes it a quota | hosted posts, billed in arrears |
 
 ### Interfaces (shapes, not final)
@@ -642,7 +643,7 @@ choices. Choosing one is an open operator decision, taken before milestone U3.
   scope `usage:write` the operator assigns to each app's client (D3).
 - Billing server HTTP: `GET /v1/subjects/:orgId/allowances`, `POST /v1/check`,
   `POST /v1/reservations` with `/commit` and `/release`, `POST /v1/events` (batch,
-  `{ inserted, duplicates }`), `PUT /v1/gauges/:orgId/:meter` (absolute level),
+  `{ inserted, duplicates, rejected: [{ id, error }] }`), `PUT /v1/gauges/:orgId/:meter` (absolute level),
   `POST /v1/webhooks/:provider`.
 - Kit entry point `@kiffcollective/bouncer-kit/usage` (D38): `check`, `reserve`,
   `commit`, `release`, `record`, plain `fetch` with an optional service binding.
@@ -651,13 +652,33 @@ choices. Choosing one is an open operator decision, taken before milestone U3.
 
 ### Rules
 
+- Least privilege for apps: a machine client reads and writes only its own app's meters,
+  the ones named `<app>.<what>`. The operator registers each client id to an app on the
+  billing server; an unregistered client gets nothing, and removing it cuts it off at
+  once. A client sees an organization's plan only when it can see a meter there.
+- Trust assumption: a registered client may act for any organization on its own app's
+  meters. A machine token belongs to no organization, an app serves many, and nothing
+  Bouncer holds says which organizations use which app. A leaked app secret therefore
+  affects that app's meters for every organization, and nothing else.
 - Every usage write carries an idempotency key the app already has (job id, delivery
-  id, object id). The ledger has a unique index on (app, key); a repeat returns the first
-  result. The same key goes to the provider. Events are never edited; corrections are
-  operator adjustments with a reason.
-- Reservations: one conditional `UPDATE` that succeeds only if enough balance is left,
-  with a TTL. A cron releases expired reservations. A commit above the reservation is
-  recorded and may leave a small overdraft (simplicity over strictness, flagged).
+  id, object id). The ledger has a unique index on (client, meter, key); repeating a write
+  returns the first result, and a different write under a used key is reported as a
+  conflict. Provider export keys include all three. Events are never edited; corrections
+  are operator adjustments with a reason.
+- `POST /v1/events` records at most what the app is allowed to record; some events may be
+  refused (meter not allowed, unknown meter, gauge, credits). The response includes a
+  `rejected` array with `{ id, error }` for each refused event. The overall HTTP status is
+  200 and `ok: true` from the kit, even when some events are refused. An app that does not
+  check `rejected` will under-count without noticing, so callers must check it.
+- Reservations: one conditional write that succeeds only if enough balance is left, with a
+  TTL. A cron releases expired reservations.
+- Debt is bounded. A commit records at most the reservation plus 10%, so an
+  under-estimate can leave a small overdraft (simplicity over strictness, flagged). A
+  commit after expiry also records at most what is still available, so it never creates
+  debt; work that outlived its TTL may go partly uncharged. Credits are only spent
+  through reservations: `POST /v1/events` refuses credits meters.
+- A gauge measurement more than 5 minutes ahead of the server's clock is refused, and a
+  smaller lead counts as now.
 - Webhooks: verify, store in an inbox keyed by the provider's event id, answer 2xx, then
   process. Each webhook is a nudge to fetch current state, so order and duplicates do not
   matter. A daily reconcile catches lost webhooks.
@@ -685,8 +706,8 @@ choices. Choosing one is an open operator decision, taken before milestone U3.
   moves: VAT registration abroad and whether a merchant of record removes it; who is the
   seller on the invoice; refund and consumer rights terms; the provider's acceptable use
   rules for each product. None of these is settled here.
-- VERIFY before U1: whether Void supports app-defined Durable Objects (only needed if
-  D39's upgrade path is used).
+- (Settled in U1: Void 1.12.2 supports app-defined Durable Objects, so D39's upgrade
+  path exists. See `docs/DECISIONS.md`.)
 
 ## 19. Metrics (planned)
 

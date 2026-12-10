@@ -36,6 +36,14 @@ describe("role map", () => {
   });
 });
 
+describe("usage:write", () => {
+  it("is a scope that no role grants, so only a machine client can hold it", () => {
+    expect(isCatalogPermission("usage:write")).toBe(true);
+    expect(permissionsForRoles(Object.keys(rolePermissions))).not.toContain("usage:write");
+    expect(permissionsForRoles(["member"])).not.toContain("billing:read");
+  });
+});
+
 describe("isCatalogPermission", () => {
   it("knows resources and actions", () => {
     expect(isCatalogPermission("demo:read")).toBe(true);
@@ -49,7 +57,12 @@ describe("isCatalogPermission", () => {
 
 describe("permissionsForRoles", () => {
   it("unions, sorts and removes duplicates", () => {
-    expect(permissionsForRoles(["member", "admin"])).toEqual(["demo:read", "demo:write"]);
+    expect(permissionsForRoles(["member", "admin"])).toEqual([
+      "billing:manage",
+      "billing:read",
+      "demo:read",
+      "demo:write",
+    ]);
     expect(permissionsForRoles(["member"])).toEqual(["demo:read"]);
   });
 

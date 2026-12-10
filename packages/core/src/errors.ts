@@ -17,6 +17,10 @@ export const ErrorCode = {
   RateLimited: "rate_limited",
   /** The principal lacks the permission. */
   Forbidden: "forbidden",
+  /** A plan limit on a level or a count is reached (HTTP 402, D36). */
+  QuotaExceeded: "quota_exceeded",
+  /** Not enough prepaid credits are left (HTTP 402, D36). */
+  InsufficientCredits: "insufficient_credits",
 } as const;
 
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];

@@ -34,6 +34,12 @@ describe("machineTokenClaims", () => {
 
 describe("APP_SCOPES", () => {
   it("lists every catalog permission as a scope", () => {
-    expect(APP_SCOPES).toEqual(["demo:read", "demo:write"]);
+    expect(APP_SCOPES).toEqual([
+      "demo:read",
+      "demo:write",
+      "billing:read",
+      "billing:manage",
+      "usage:write",
+    ]);
   });
 });

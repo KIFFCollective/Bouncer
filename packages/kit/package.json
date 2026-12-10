@@ -9,13 +9,18 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./usage": "./src/usage.ts"
   },
   "publishConfig": {
     "exports": {
       ".": {
         "types": "./dist/index.d.mts",
         "default": "./dist/index.mjs"
+      },
+      "./usage": {
+        "types": "./dist/usage.d.mts",
+        "default": "./dist/usage.mjs"
       }
     },
     "access": "public"
