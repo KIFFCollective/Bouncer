@@ -1,7 +1,7 @@
 # Bouncer Spec
 
 Status: v0.9, 2026-12-01. Decisions confirmed, including D17 to D28 (outside identity
-linking, section 17). M0 to M4 done except M4's live token check, M6 S1 code done (see
+linking, section 17). M0 to M4 done, M6 S1 code done (see
 `docs/roadmap/v1.md`).
 
 ## 1. Purpose

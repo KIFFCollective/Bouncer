@@ -119,7 +119,11 @@ fails, go back to step 3.
 
 ### 6. Exchange the code for a token
 
+Bash reads the `!` in the command below as a history lookup (`event not found`), so turn that
+off first.
+
 ```sh
+set +H
 TOKEN=$(curl -s -u "$CLIENT_ID:$CLIENT_SECRET" \
   -d grant_type=authorization_code \
   -d "code=$CODE" \
