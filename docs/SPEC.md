@@ -593,8 +593,9 @@ Answered by the operator 2026-11-21:
 
 ## 18. Usage and billing (planned)
 
-Status: accepted by the operator 2026-12-09 as planning only (D29 to D39). Not in v1.
-Nothing is built. Milestones in `docs/roadmap/usage.md`; research, provider comparison
+Status: accepted by the operator 2026-12-09 (D29 to D39). Not in v1. U1 is built
+(`apps/billing-server` with the `manual` provider and `bouncer-kit/usage`), not deployed;
+choices made while building are in `docs/DECISIONS.md`. Milestones in `docs/roadmap/usage.md`; research, provider comparison
 and per-app examples in `docs/research/quotas-and-billing.md`. Nothing here changes
 `verify()`, `can()`, `Principal` or the credential formats.
 
@@ -685,8 +686,8 @@ choices. Choosing one is an open operator decision, taken before milestone U3.
   moves: VAT registration abroad and whether a merchant of record removes it; who is the
   seller on the invoice; refund and consumer rights terms; the provider's acceptable use
   rules for each product. None of these is settled here.
-- VERIFY before U1: whether Void supports app-defined Durable Objects (only needed if
-  D39's upgrade path is used).
+- (Settled in U1: Void 1.12.2 supports app-defined Durable Objects, so D39's upgrade
+  path exists. See `docs/DECISIONS.md`.)
 
 ## 19. Metrics (planned)
 

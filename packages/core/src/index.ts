@@ -13,6 +13,7 @@ export {
   toStatements,
 } from "./roles.ts";
 export { ErrorCode } from "./errors.ts";
+export type { MeterKind, UsageDecision, UsageEvent, UsageRefusalReason } from "./usage.ts";
 export {
   ACCESS_TOKEN_TYPE,
   API_KEY_PREFIX,

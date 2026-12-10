@@ -17,6 +17,7 @@ Status: pre-release. Nothing is published yet.
 | `@kiffcollective/bouncer-kit`  | `verify()`, `can()`, Hono middleware             |
 | `apps/auth-server`             | Template auth server (Void + Better Auth + D1)   |
 | `apps/demo-app`                | Example app using the kit                        |
+| `apps/billing-server`          | Template billing server: plans and usage (D31)   |
 
 ## Docs
 

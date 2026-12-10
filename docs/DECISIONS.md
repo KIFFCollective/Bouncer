@@ -396,3 +396,24 @@ section 4.
   separate account; no Sundo; 90 day retention; analytics, operations and billing kept
   apart; no telemetry in Better Watch Later. Legal points are open items for later
   (TODO), not settled.
+- 2026-12-09: VERIFY (D39): Void supports app-defined Durable Objects
+  (`defineDurableState` in `durable-objects/`, SQLite backed, native apps;
+  `node_modules/void/docs/guide/durable-state.md` at Void 1.12.2). Not used.
+- 2026-12-09: U1 billing server built as `apps/billing-server` (name still open, D31).
+  Choices the spec left open, each the simpler one:
+  - Meters and plans are code (`server/plans.ts`), not tables: changing a plan is a
+    reviewed deploy and there is no plan editor to secure.
+  - Raw D1 SQL, not Drizzle queries, so each exact rule is one conditional statement in a
+    `batch()`, and the unit tests run the same SQL on `node:sqlite` with the real
+    migrations. Column names are not type checked.
+  - Periods are calendar months in UTC. Unused grants do not carry over; operator
+    adjustments to credits do, and an overdraft stays owed.
+  - Operators are auth user ids listed in `BILLING_OPERATOR_IDS`, signed in with a
+    session. `billing:manage` cannot assign plans: every organization owner holds it.
+  - A refused reservation stores nothing, so the same key is looked at again later. A
+    repeat of a closed reservation answers 409 `reservation_closed`; a key reused for
+    another request answers 409 `idempotency_conflict`.
+  - Keys are unique per OAuth client. Replacing an app's client starts a new key space.
+  - A commit after the reservation expired is recorded, because the work was done.
+  - Tradeoff, not settled: a `usage:write` client may write for any organization and
+    meter. Limiting a client to its own meters needs per-client setup (TODO).

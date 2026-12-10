@@ -1,6 +1,6 @@
 # Roadmap: usage and billing
 
-Planning only, accepted by the operator 2026-12-09. Not part of v1 and not started.
+Accepted by the operator 2026-12-09. Not part of v1. U1 is built, not deployed.
 Contract: `docs/SPEC.md` section 18 and decisions D29 to D39. Research:
 `docs/research/quotas-and-billing.md`.
 
@@ -12,8 +12,8 @@ comes first, and the real provider is chosen later (U3).
 - [x] Research report (`docs/research/quotas-and-billing.md`)
 - [x] Operator accepts the design and the limit kinds (2026-12-09)
 - [x] SPEC section 18 and D29 to D39 written
-- [ ] VERIFY whether Void supports app-defined Durable Objects (only for D39's upgrade
-      path)
+- [x] VERIFY whether Void supports app-defined Durable Objects (only for D39's upgrade
+      path). It does (DECISIONS)
 
 ## U1: Billing server with the manual adapter
 
@@ -21,15 +21,15 @@ Value: real quotas and credits for every internal app, with no money involved.
 Effort: about 1.5 to 2 weeks. Running cost: about nothing beyond Workers Paid; D1 stays
 inside the included amounts at small scale.
 
-- [ ] `core`: usage types, `quota_exceeded` and `insufficient_credits` codes,
+- [x] `core`: usage types, `quota_exceeded` and `insufficient_credits` codes,
       `billing:read`, `billing:manage` and the `usage:write` machine scope (D3, D36)
-- [ ] `apps/billing-server` template (name open, D31): plans, allowances, balances,
+- [x] `apps/billing-server` template (name open, D31): plans, allowances, balances,
       reservations, ledger with a unique idempotency index, outbox, webhook inbox, the
       expired reservation sweep cron
-- [ ] Provider adapter interface plus the `manual` adapter: the operator assigns plans
+- [x] Provider adapter interface plus the `manual` adapter: the operator assigns plans
       on an operator page, with audit entries
-- [ ] `@kiffcollective/bouncer-kit/usage` entry point, no new dependency (D38)
-- [ ] Unit tests (conditional reserve, idempotent repeats, commit above reservation,
+- [x] `@kiffcollective/bouncer-kit/usage` entry point, no new dependency (D38)
+- [x] Unit tests (conditional reserve, idempotent repeats, commit above reservation,
       sweep) and a smoke script with a mock app using a machine token
 
 Done when: a mock app reserves, commits and is refused at its cap, and a repeated call

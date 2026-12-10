@@ -1,0 +1,31 @@
+{
+  "name": "billing-server",
+  "private": true,
+  "description": "Bouncer billing server template: plans, balances and the usage ledger (Void + D1).",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "vp dev",
+    "build": "vp build",
+    "preview": "vp preview",
+    "check": "vp check",
+    "fix": "vp check --fix",
+    "test": "vp test run",
+    "db:generate": "void db generate",
+    "deploy": "void deploy",
+    "postinstall": "void prepare"
+  },
+  "dependencies": {
+    "@kiffcollective/bouncer-core": "workspace:*",
+    "@kiffcollective/bouncer-kit": "workspace:*",
+    "@void/svelte": "1.12.2",
+    "svelte": "5.60.0",
+    "void": "1.12.2",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "devalue": "^6.0.4",
+    "typescript": "7.0.2",
+    "vite-plus": "1.9.0"
+  }
+}

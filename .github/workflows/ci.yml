@@ -80,3 +80,51 @@ jobs:
       - name: Dev server logs
         if: failure()
         run: tail -n 200 "$RUNNER_TEMP/auth-server.log" "$RUNNER_TEMP/demo-app.log"
+
+  # The billing server (SPEC 18) against a locally started auth server: a mock app reserves,
+  # commits and is refused at its cap.
+  smoke-billing:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Write local settings
+        run: |
+          token="$(openssl rand -hex 32)"
+          echo "::add-mask::$token"
+          echo "SETUP_TOKEN=$token" >> "$GITHUB_ENV"
+          {
+            echo "AUTH_BOOTSTRAP_EMAIL=owner@example.com"
+            echo "AUTH_SETUP_TOKEN=$token"
+            echo "AUTH_OAUTH_RESOURCES=http://localhost:5183"
+          } > apps/auth-server/.env
+          {
+            echo "BOUNCER_AUTH_URL=http://localhost:5180"
+            echo "BOUNCER_APP_URL=http://localhost:5183"
+          } > apps/billing-server/.env
+
+      - name: Start the auth server
+        run: |
+          pnpm --filter auth-server dev > "$RUNNER_TEMP/auth-server.log" 2>&1 &
+          timeout 900 bash -c 'until curl -sf http://localhost:5180/api/health; do sleep 2; done'
+
+      # The operator is named by user id, so the account must exist before the billing
+      # server reads its settings.
+      - name: Start the billing server
+        run: |
+          id="$(node apps/billing-server/scripts/smoke-u1.ts --print-operator-id)"
+          echo "BILLING_OPERATOR_IDS=$id" >> apps/billing-server/.env
+          pnpm --filter billing-server dev > "$RUNNER_TEMP/billing-server.log" 2>&1 &
+          timeout 900 bash -c 'until curl -sf http://localhost:5183/api/health; do sleep 2; done'
+
+      - run: node apps/billing-server/scripts/smoke-u1.ts
+
+      - name: Dev server logs
+        if: failure()
+        run: tail -n 200 "$RUNNER_TEMP/auth-server.log" "$RUNNER_TEMP/billing-server.log"

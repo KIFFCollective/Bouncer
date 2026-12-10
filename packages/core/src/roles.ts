@@ -10,6 +10,13 @@ import type { Permission, Principal } from "./principal.ts";
  */
 export const permissionCatalog = {
   demo: ["read", "write"],
+  /** Plans and balances of an organization (SPEC 18). */
+  billing: ["read", "manage"],
+  /**
+   * Writing usage to the billing server. No role grants it: only a machine client that the
+   * operator creates with this scope can hold it.
+   */
+  usage: ["write"],
 } as const satisfies Record<string, readonly string[]>;
 
 export type Resource = keyof typeof permissionCatalog;
@@ -19,8 +26,8 @@ export type Resource = keyof typeof permissionCatalog;
  * member's role in their organization decides their permissions.
  */
 export const rolePermissions: Readonly<Record<string, readonly Permission[]>> = {
-  owner: ["demo:read", "demo:write"],
-  admin: ["demo:read", "demo:write"],
+  owner: ["demo:read", "demo:write", "billing:read", "billing:manage"],
+  admin: ["demo:read", "demo:write", "billing:read", "billing:manage"],
   member: ["demo:read"],
 };
 

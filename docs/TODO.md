@@ -71,6 +71,12 @@ Open work. **[Agent]** items a coding agent can do. **[Operator]** items need th
 - [ ] **[Operator]** Later: add an npm automation token for `@kiffcollective` to CI
       secrets before the first release (D12).
 
+- [ ] **[Operator]** Billing server (U1), when wanted: deploy it by
+      `docs/guides/billing-server.md`.
+- [ ] **[Operator]** Billing server: decide whether each app's machine client should be
+      limited to its own meters. Today any `usage:write` client can write for any
+      organization and meter (DECISIONS).
+
 ## Agent
 
 VERIFY items. Each one gets a `docs/DECISIONS.md` line when checked.
@@ -151,9 +157,9 @@ VERIFY items. Each one gets a `docs/DECISIONS.md` line when checked.
 - [ ] **[Agent]** Evaluate npm provenance for releases from CI.
 - [ ] **[Agent]** Root files (`docs/`, `*.md`, `.github/`, root `package.json`) are not
       covered by any workspace's `vp check`. Decide whether to add a root format check.
-- [ ] **[Agent]** Usage and billing U0 (SPEC 18, D39): VERIFY in the Void docs whether an
-      app can define its own Durable Object class. Only needed if D1 contention ever
-      requires the upgrade path.
+- [x] **[Agent]** Usage and billing U0 (SPEC 18, D39): VERIFY in the Void docs whether an
+      app can define its own Durable Object class. It can (DECISIONS).
+- [x] **[Agent]** Usage and billing U1: the billing server with the manual adapter.
 - [ ] **[Agent]** Metrics S1 (SPEC 19, `docs/roadmap/metrics.md`): build
       `packages/metrics` with the no-op, console and Analytics Engine sinks, the catalog
       and the no-network tests. Confirm the package name with the operator first (D44).
