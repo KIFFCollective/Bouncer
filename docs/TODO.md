@@ -26,6 +26,13 @@ Open work. **[Agent]** items a coding agent can do. **[Operator]** items need th
       `pnpm run deploy` in `apps/demo-app`.
 - [ ] **[Operator]** Later: remove the `AUTH_SETUP_TOKEN` secret from `auth-server`. The
       bootstrap administrator exists, so it unlocks nothing.
+- [ ] **[Operator]** Later (usage and billing, SPEC 18, before U3): choose the payment
+      provider, and whether it must be a merchant of record. Candidates are in
+      `docs/research/quotas-and-billing.md`; none is selected.
+- [ ] **[Operator]** Later (before any provider takes money): with an accountant or
+      adviser, settle VAT registration abroad and whether a merchant of record removes
+      it, who is the seller on the invoice, refund and consumer rights terms, and the
+      provider's acceptable use rules for each product (SPEC 18 open items).
 - [ ] **[Operator]** Later: choose an email provider (for example Cloudflare Email or
       Resend) so invitations and email verification can be sent (DECISIONS 2026-11-08).
 - [x] **[Operator]** Outside identity linking (SPEC 17): confirm or change proposed
@@ -135,3 +142,6 @@ VERIFY items. Each one gets a `docs/DECISIONS.md` line when checked.
 - [ ] **[Agent]** Evaluate npm provenance for releases from CI.
 - [ ] **[Agent]** Root files (`docs/`, `*.md`, `.github/`, root `package.json`) are not
       covered by any workspace's `vp check`. Decide whether to add a root format check.
+- [ ] **[Agent]** Usage and billing U0 (SPEC 18, D39): VERIFY in the Void docs whether an
+      app can define its own Durable Object class. Only needed if D1 contention ever
+      requires the upgrade path.
