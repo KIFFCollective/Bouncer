@@ -643,7 +643,7 @@ choices. Choosing one is an open operator decision, taken before milestone U3.
   scope `usage:write` the operator assigns to each app's client (D3).
 - Billing server HTTP: `GET /v1/subjects/:orgId/allowances`, `POST /v1/check`,
   `POST /v1/reservations` with `/commit` and `/release`, `POST /v1/events` (batch,
-  `{ inserted, duplicates }`), `PUT /v1/gauges/:orgId/:meter` (absolute level),
+  `{ inserted, duplicates, rejected: [{ id, error }]` ), `PUT /v1/gauges/:orgId/:meter` (absolute level),
   `POST /v1/webhooks/:provider`.
 - Kit entry point `@kiffcollective/bouncer-kit/usage` (D38): `check`, `reserve`,
   `commit`, `release`, `record`, plain `fetch` with an optional service binding.
@@ -665,6 +665,11 @@ choices. Choosing one is an open operator decision, taken before milestone U3.
   returns the first result, and a different write under a used key is reported as a
   conflict. Provider export keys include all three. Events are never edited; corrections
   are operator adjustments with a reason.
+- `POST /v1/events` records at most what the app is allowed to record; some events may be
+  refused (meter not allowed, unknown meter, gauge, credits). The response includes a
+  `rejected` array with `{ id, error }` for each refused event. The overall HTTP status is
+  200 and `ok: true` from the kit, even when some events are refused. An app that does not
+  check `rejected` will under-count without noticing, so callers must check it.
 - Reservations: one conditional write that succeeds only if enough balance is left, with a
   TTL. A cron releases expired reservations.
 - Debt is bounded. A commit records at most the reservation plus 10%, so an
