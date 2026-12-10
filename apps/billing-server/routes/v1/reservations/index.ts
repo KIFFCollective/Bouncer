@@ -9,7 +9,7 @@ export const POST = defineHandler(async (c) => {
   if (caller instanceof Response) return caller;
   return respond(async () => {
     const body = await readBody(c.req.raw, reserveBody);
-    const result = await reserve(usageContext(), caller.id, body);
+    const result = await reserve(usageContext(), caller, body);
     if (!result.reserved) return json(402, { error: result.error, ...result.decision });
     const { reservationId, expiresAt, decision } = result;
     return json(201, { reservationId, expiresAt, ...decision });

@@ -101,8 +101,11 @@ async function signIn(admin: Browser): Promise<string | null> {
   return session.user.id;
 }
 
-/** An admin creates a machine client; returns an access token for the billing server. */
-async function machineToken(admin: Browser, scope: string): Promise<string> {
+/** An admin creates a machine client and gets it a token for the billing server. */
+async function machineClient(
+  admin: Browser,
+  scope: string,
+): Promise<{ clientId: string; token: string }> {
   const created = await admin.auth("POST", "/api/clients", {
     kind: "machine",
     name: `smoke-${scope.replace(":", "-")}-${runId}`,
@@ -112,7 +115,8 @@ async function machineToken(admin: Browser, scope: string): Promise<string> {
     firstParty: false,
   });
   const client = (await created.json()) as { clientId?: string; clientSecret?: string };
-  if (client.clientId === undefined || client.clientSecret === undefined) return "";
+  if (client.clientId === undefined || client.clientSecret === undefined)
+    return { clientId: "", token: "" };
   const basic = Buffer.from(
     `${encodeURIComponent(client.clientId)}:${encodeURIComponent(client.clientSecret)}`,
   ).toString("base64");
@@ -128,7 +132,7 @@ async function machineToken(admin: Browser, scope: string): Promise<string> {
     }).toString(),
   });
   const body = (await response.json()) as { access_token?: string };
-  return body.access_token ?? "";
+  return { clientId: client.clientId, token: body.access_token ?? "" };
 }
 
 /** A page action's field errors. A failed action answers 200 (TECH_STACK trap 14). */
@@ -160,9 +164,23 @@ async function main(): Promise<void> {
   if (orgId === undefined) return check(false, "administrator creates an organization");
   await admin.auth("POST", "/api/auth/organization/set-active", { organizationId: orgId });
 
-  const token = await machineToken(admin, "usage:write");
+  const { clientId, token } = await machineClient(admin, "usage:write");
   check(token !== "", "the mock app gets a machine token with usage:write");
   const usage = createUsageClient({ url: billingUrl, token: () => token });
+
+  // A client may use nothing until the operator says which app it belongs to.
+  const unknown = await usage.check(orgId, "demo.credits", 1);
+  check(unknown.reason === "billing_unavailable", "an unregistered client gets nothing", unknown);
+  const registered = await actionErrors(
+    await admin.billing("POST", "/?register", { clientId, app: "demo" }),
+  );
+  check(registered.length === 0, "the operator registers the client to the demo app", registered);
+  const foreign = await fetch(new URL("/v1/check", billingUrl), {
+    method: "POST",
+    headers: { authorization: `Bearer ${token}` },
+    body: JSON.stringify({ orgId, meter: "other.credits", amount: 1 }),
+  });
+  check(foreign.status === 403, "it cannot touch another app's meter", foreign.status);
 
   // Before a plan is assigned nothing is allowed.
   const early = await usage.reserve(orgId, "demo.credits", 1, { key: `early-${runId}` });
@@ -189,7 +207,7 @@ async function main(): Promise<void> {
     again,
   );
   const committed = await usage.commit(first.reservationId, 55);
-  check(committed.ok, "commits the 55 used", committed);
+  check(committed.ok && committed.committed === 55, "commits the 55 used", committed);
   check((await usage.commit(first.reservationId, 55)).ok, "a repeated commit is accepted");
   const left = await usage.check(orgId, "demo.credits", 45);
   check(left.allowed && left.remaining === 45, "45 credits are left", left);
@@ -218,10 +236,20 @@ async function main(): Promise<void> {
   const full = await usage.check(orgId, "demo.storage_bytes", 2);
   check(gauge.ok && !full.allowed && full.remaining === 1, "a gauge level limits writes", full);
 
+  const read = await fetch(new URL(`/v1/subjects/${orgId}/allowances`, billingUrl), {
+    headers: { authorization: `Bearer ${token}` },
+  });
+  const seen = (await read.json()) as { allowances?: { meter: string }[] };
+  check(
+    seen.allowances?.every((a) => a.meter.startsWith("demo.")) === true,
+    "the client reads its own meters",
+    read.status,
+  );
+
   // Who may call what.
   const noToken = await fetch(new URL("/v1/check", billingUrl), { method: "POST", body: "{}" });
   check(noToken.status === 401, "a call with no credential is 401", noToken.status);
-  const wrong = await machineToken(admin, "demo:read");
+  const wrong = (await machineClient(admin, "demo:read")).token;
   const forbidden = await fetch(new URL("/v1/check", billingUrl), {
     method: "POST",
     headers: { authorization: `Bearer ${wrong}` },
@@ -241,6 +269,10 @@ async function main(): Promise<void> {
   check(other.status === 403, "and no other organization's", other.status);
   const hook = await fetch(new URL("/v1/webhooks/manual", billingUrl), { method: "POST" });
   check(hook.status === 404, "the manual provider takes no webhooks", hook.status);
+
+  await admin.billing("POST", "/?unregister", { clientId });
+  const cut = await usage.setGauge(orgId, "demo.storage_bytes", 1, { key: `cut-${runId}` });
+  check(!cut.ok && cut.error === "forbidden", "a removed client is cut off at once", cut);
 
   const page = await pageData(await admin.billing("GET", `/?org=${orgId}`));
   const props = (page.props ?? page) as { operator?: boolean; audit?: { orgId: string }[] };

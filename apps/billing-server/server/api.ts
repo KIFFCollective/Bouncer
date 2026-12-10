@@ -3,9 +3,11 @@
 
 import { ErrorCode, type Principal } from "@kiffcollective/bouncer-core";
 import type { z } from "zod";
-import { mayWriteUsage, statusFor } from "./access.ts";
+import { isUsageClient, statusFor } from "./access.ts";
 import { getKit } from "./kit.ts";
-import { UsageError } from "./services/usage.ts";
+import { database } from "./runtime.ts";
+import { appOfClient } from "./services/clients.ts";
+import { UsageError, type Writer } from "./services/usage.ts";
 
 const MAX_BODY_CHARS = 64 * 1024;
 
@@ -24,10 +26,16 @@ export async function authenticate(request: Request): Promise<Principal | Respon
   return json(statusFor(code), { error: code });
 }
 
-export async function asUsageWriter(request: Request): Promise<Principal | Response> {
+/** A machine client that the operator has registered to an app, or the refusal. */
+export async function writerFor(principal: Principal): Promise<Writer | Response> {
+  const app = isUsageClient(principal) ? await appOfClient(database(), principal.id) : null;
+  if (app === null) return json(403, { error: ErrorCode.Forbidden });
+  return { clientId: principal.id, app };
+}
+
+export async function asUsageWriter(request: Request): Promise<Writer | Response> {
   const principal = await authenticate(request);
-  if (principal instanceof Response || mayWriteUsage(principal)) return principal;
-  return json(403, { error: ErrorCode.Forbidden });
+  return principal instanceof Response ? principal : writerFor(principal);
 }
 
 export async function readBody<T>(request: Request, schema: z.ZodType<T>): Promise<T> {

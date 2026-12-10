@@ -10,6 +10,6 @@ export const POST = defineHandler(async (c) => {
   return respond(async () => {
     const body = await readBody(c.req.raw, commitBody);
     const id = c.req.param("id") ?? "";
-    return json(200, await commit(usageContext(), caller.id, id, body.amount));
+    return json(200, await commit(usageContext(), caller, id, body.amount));
   });
 });

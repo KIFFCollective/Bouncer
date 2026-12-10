@@ -632,7 +632,7 @@ choices. Choosing one is an open operator decision, taken before milestone U3.
 | ---- | ----- | ------- |
 | Hard quota on a level (gauge) | current level + request <= cap; the level also goes down | Hoard stored bytes, repos |
 | Hard quota on a count per period | count in period + request <= cap | posts a month |
-| Prepaid credits | reserve before work, commit actual after, release on failure | Paparazzi sandbox seconds |
+| Prepaid credits | reserve before work, commit actual after, release on failure; never recorded after the fact | Paparazzi sandbox seconds |
 | Metered usage (postpaid) | record only; an optional spending cap makes it a quota | hosted posts, billed in arrears |
 
 ### Interfaces (shapes, not final)
@@ -652,13 +652,28 @@ choices. Choosing one is an open operator decision, taken before milestone U3.
 
 ### Rules
 
+- Least privilege for apps: a machine client reads and writes only its own app's meters,
+  the ones named `<app>.<what>`. The operator registers each client id to an app on the
+  billing server; an unregistered client gets nothing, and removing it cuts it off at
+  once. A client sees an organization's plan only when it can see a meter there.
+- Trust assumption: a registered client may act for any organization on its own app's
+  meters. A machine token belongs to no organization, an app serves many, and nothing
+  Bouncer holds says which organizations use which app. A leaked app secret therefore
+  affects that app's meters for every organization, and nothing else.
 - Every usage write carries an idempotency key the app already has (job id, delivery
-  id, object id). The ledger has a unique index on (app, key); a repeat returns the first
-  result. The same key goes to the provider. Events are never edited; corrections are
-  operator adjustments with a reason.
-- Reservations: one conditional `UPDATE` that succeeds only if enough balance is left,
-  with a TTL. A cron releases expired reservations. A commit above the reservation is
-  recorded and may leave a small overdraft (simplicity over strictness, flagged).
+  id, object id). The ledger has a unique index on (client, meter, key); repeating a write
+  returns the first result, and a different write under a used key is reported as a
+  conflict. Provider export keys include all three. Events are never edited; corrections
+  are operator adjustments with a reason.
+- Reservations: one conditional write that succeeds only if enough balance is left, with a
+  TTL. A cron releases expired reservations.
+- Debt is bounded. A commit records at most the reservation plus 10%, so an
+  under-estimate can leave a small overdraft (simplicity over strictness, flagged). A
+  commit after expiry also records at most what is still available, so it never creates
+  debt; work that outlived its TTL may go partly uncharged. Credits are only spent
+  through reservations: `POST /v1/events` refuses credits meters.
+- A gauge measurement more than 5 minutes ahead of the server's clock is refused, and a
+  smaller lead counts as now.
 - Webhooks: verify, store in an inbox keyed by the provider's event id, answer 2xx, then
   process. Each webhook is a nudge to fetch current state, so order and duplicates do not
   matter. A daily reconcile catches lost webhooks.

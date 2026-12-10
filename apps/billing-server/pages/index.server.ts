@@ -5,8 +5,9 @@ import { env } from "void/env";
 import { getKit } from "../server/kit.ts";
 import { catalog } from "../server/plans.ts";
 import { database, usageContext } from "../server/runtime.ts";
-import { adjustBody, assignBody, orgId } from "../server/schemas.ts";
+import { adjustBody, assignBody, clientBody, orgId, removeClientBody } from "../server/schemas.ts";
 import { getAllowances } from "../server/services/balances.ts";
+import { listClients, registerClient, removeClient } from "../server/services/clients.ts";
 import { adjustBalance, assignPlan, isOperator, recentAudit } from "../server/services/operator.ts";
 import { UsageError } from "../server/services/usage.ts";
 
@@ -39,6 +40,7 @@ export const loader = defineHandler(async (c) => {
     orgId: shown,
     view:
       shown === null ? null : await getAllowances(context.db, context.catalog, shown, context.now),
+    clients: operator ? await listClients(database()) : [],
     audit: operator ? await recentAudit(database()) : [],
     // One adjustment per page load, however often the form is submitted.
     adjustKey: crypto.randomUUID(),
@@ -59,6 +61,14 @@ async function asOperator(request: Request, run: (userId: string) => Promise<voi
 }
 
 export const actions = {
+  register: defineHandler.withValidator({ body: clientBody })(async (c, { body }) => {
+    await asOperator(c.req.raw, (userId) => registerClient(usageContext(), userId, body));
+    return { saved: true };
+  }),
+  unregister: defineHandler.withValidator({ body: removeClientBody })(async (c, { body }) => {
+    await asOperator(c.req.raw, (userId) => removeClient(usageContext(), userId, body.clientId));
+    return { saved: true };
+  }),
   assign: defineHandler.withValidator({ body: assignBody })(async (c, { body }) => {
     await asOperator(c.req.raw, (userId) => assignPlan(usageContext(), userId, body));
     return { saved: true };

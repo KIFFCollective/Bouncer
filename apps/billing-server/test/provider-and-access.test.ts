@@ -1,8 +1,10 @@
 import type { Principal } from "@kiffcollective/bouncer-core";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { mayReadAllowances, mayWriteUsage } from "../server/access.ts";
+import { isUsageClient, mayReadAllowances } from "../server/access.ts";
+import { catalog } from "../server/plans.ts";
 import { manualProvider } from "../server/providers/manual.ts";
 import type { BillingProvider } from "../server/providers/types.ts";
+import { meter } from "../server/schemas.ts";
 import { deliverOutbox, processInbox, receiveWebhook } from "../server/services/provider-sync.ts";
 import { testDb } from "./sqlite.ts";
 
@@ -25,11 +27,11 @@ function principal(over: Partial<Principal>): Principal {
 
 describe("access", () => {
   it("lets only a machine client with usage:write write", () => {
-    expect(mayWriteUsage(principal({}))).toBe(true);
-    expect(mayWriteUsage(principal({ permissions: ["billing:manage"] }))).toBe(false);
+    expect(isUsageClient(principal({}))).toBe(true);
+    expect(isUsageClient(principal({ permissions: ["billing:manage"] }))).toBe(false);
     // Even with the permission, a person or a key is refused.
-    expect(mayWriteUsage(principal({ kind: "user" }))).toBe(false);
-    expect(mayWriteUsage(principal({ kind: "apiKey" }))).toBe(false);
+    expect(isUsageClient(principal({ kind: "user" }))).toBe(false);
+    expect(isUsageClient(principal({ kind: "apiKey" }))).toBe(false);
   });
 
   it("lets people read only their own organization", () => {
@@ -37,7 +39,16 @@ describe("access", () => {
     expect(mayReadAllowances(owner, "org1")).toBe(true);
     expect(mayReadAllowances(owner, "org2")).toBe(false);
     expect(mayReadAllowances({ ...owner, permissions: [] }, "org1")).toBe(false);
-    expect(mayReadAllowances(principal({}), "org2")).toBe(true);
+    // A client's write scope alone reads nothing here.
+    expect(mayReadAllowances(principal({}), "org2")).toBe(false);
+  });
+});
+
+describe("catalog", () => {
+  it("names every meter so that the routes accept it and an app can own it", () => {
+    for (const name of Object.keys(catalog.meters)) {
+      expect(meter.safeParse(name).success, name).toBe(true);
+    }
   });
 });
 

@@ -1,9 +1,40 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "eda6548c-b280-4034-a849-2ba2b2fc8865",
+  "id": "706eacaa-50ef-4ede-9abe-adf04fbf8c61",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
+    "app_client": {
+      "name": "app_client",
+      "columns": {
+        "client_id": {
+          "name": "client_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "app": {
+          "name": "app",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
     "audit_event": {
       "name": "audit_event",
       "columns": {
@@ -40,7 +71,7 @@
           "name": "org_id",
           "type": "text",
           "primaryKey": false,
-          "notNull": true,
+          "notNull": false,
           "autoincrement": false
         },
         "detail": {
@@ -250,6 +281,7 @@
           "name": "ledger_key_uidx",
           "columns": [
             "app_id",
+            "meter",
             "idempotency_key"
           ],
           "isUnique": true
@@ -430,6 +462,7 @@
           "name": "reservation_key_uidx",
           "columns": [
             "app_id",
+            "meter",
             "idempotency_key"
           ],
           "isUnique": true

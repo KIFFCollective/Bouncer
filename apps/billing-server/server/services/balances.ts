@@ -3,6 +3,7 @@
 import type { MeterKind, UsageDecision } from "@kiffcollective/bouncer-core";
 import type { SqlDb, SqlStatement } from "../db.ts";
 import type { Catalog } from "../plans.ts";
+import { ownsMeter } from "./clients.ts";
 
 /** A past-due organization keeps access this long (D37). */
 export const GRACE_MS = 7 * 24 * 60 * 60 * 1000;
@@ -177,12 +178,16 @@ export interface Allowances {
   readonly allowances: readonly Allowance[];
 }
 
-/** Every meter the organization's plan includes, or that it has a balance on. */
+/**
+ * Every meter the organization's plan includes, or that it has a balance on. With `app`,
+ * only that app's meters, and the plan and status only if there is such a meter.
+ */
 export async function getAllowances(
   db: SqlDb,
   catalog: Catalog,
   orgId: string,
   now: number,
+  app: string | null = null,
 ): Promise<Allowances> {
   const subject = await getSubject(db, orgId);
   const plan = activePlan(catalog, subject, now);
@@ -195,7 +200,7 @@ export async function getAllowances(
   const allowances: Allowance[] = [];
   for (const meter of [...meters].sort()) {
     const kind = meterKind(catalog, meter);
-    if (kind === null) continue;
+    if (kind === null || (app !== null && !ownsMeter(app, meter))) continue;
     const grant = planGrant(catalog, subject, meter, now);
     await db.batch(syncBalance(db, orgId, meter, kind, grant, now));
     const row = await getBalance(db, orgId, meter);
@@ -211,10 +216,11 @@ export async function getAllowances(
       resetsAt: resetsAt(row),
     });
   }
+  const hidden = app !== null && allowances.length === 0;
   return {
     orgId,
-    planId: subject?.planId ?? null,
-    status: subject?.status ?? null,
+    planId: hidden ? null : (subject?.planId ?? null),
+    status: hidden ? null : (subject?.status ?? null),
     allowances,
   };
 }

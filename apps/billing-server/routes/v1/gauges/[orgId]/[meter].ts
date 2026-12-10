@@ -13,7 +13,7 @@ export const PUT = defineHandler(async (c) => {
     if (!org.success || !name.success) throw new UsageError(400, "invalid_request");
     const body = await readBody(c.req.raw, gaugeBody);
     const context = usageContext();
-    const result = await setGauge(context, caller.id, {
+    const result = await setGauge(context, caller, {
       orgId: org.data,
       meter: name.data,
       value: body.value,

@@ -2,11 +2,14 @@
   import { Form, useForm } from "@void/svelte";
   import type { Props } from "./index.server";
 
-  let { userId, operator, loginUrl, plans, meters, orgId, view, audit, adjustKey }: Props =
+  let { userId, operator, loginUrl, plans, meters, orgId, view, clients, audit, adjustKey }: Props =
     $props();
 
   const assign = useForm("/?assign", { orgId: "", planId: "", status: "active" });
   const adjust = useForm("/?adjust", { orgId: "", meter: "", amount: 0, reason: "", key: "" });
+
+  const register = useForm("/?register", { clientId: "", app: "" });
+  const unregister = useForm("/?unregister", { clientId: "" });
 
   $effect(() => {
     adjust.data.key = adjustKey;
@@ -88,11 +91,33 @@
       <button disabled={adjust.pending}>Adjust</button>
     </Form>
 
+    <h2>App clients</h2>
+    <p>
+      A machine client may use only the meters that start with its app's name. One that is not
+      listed may use nothing.
+    </p>
+    <ul>
+      {#each clients as client (client.clientId)}
+        <li><code>{client.clientId}</code> belongs to <code>{client.app}</code></li>
+      {/each}
+    </ul>
+    <Form form={register}>
+      <label>Client id <input required bind:value={register.data.clientId} /></label>
+      <label>App <input required bind:value={register.data.app} /></label>
+      {#each Object.values(register.errors) as message}<p role="alert">{message}</p>{/each}
+      <button disabled={register.pending}>Register client</button>
+    </Form>
+    <Form form={unregister}>
+      <label>Client id <input required bind:value={unregister.data.clientId} /></label>
+      {#each Object.values(unregister.errors) as message}<p role="alert">{message}</p>{/each}
+      <button disabled={unregister.pending}>Remove client</button>
+    </Form>
+
     <h2>Recent changes</h2>
     <ul>
       {#each audit as event}
         <li>
-          {new Date(event.createdAt).toISOString()}: {event.action} for {event.orgId} by
+          {new Date(event.createdAt).toISOString()}: {event.action} {event.orgId ?? ""} by
           {event.actorUserId} <code>{event.detail}</code>
         </li>
       {/each}

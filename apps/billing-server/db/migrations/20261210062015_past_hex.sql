@@ -1,9 +1,15 @@
+CREATE TABLE `app_client` (
+	`client_id` text PRIMARY KEY NOT NULL,
+	`app` text NOT NULL,
+	`updated_at` integer NOT NULL
+);
+--> statement-breakpoint
 CREATE TABLE `audit_event` (
 	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
 	`created_at` integer DEFAULT (unixepoch() * 1000) NOT NULL,
 	`action` text NOT NULL,
 	`actor_user_id` text NOT NULL,
-	`org_id` text NOT NULL,
+	`org_id` text,
 	`detail` text NOT NULL
 );
 --> statement-breakpoint
@@ -37,7 +43,7 @@ CREATE TABLE `ledger` (
 	`actor_user_id` text
 );
 --> statement-breakpoint
-CREATE UNIQUE INDEX `ledger_key_uidx` ON `ledger` (`app_id`,`idempotency_key`);--> statement-breakpoint
+CREATE UNIQUE INDEX `ledger_key_uidx` ON `ledger` (`app_id`,`meter`,`idempotency_key`);--> statement-breakpoint
 CREATE INDEX `ledger_org_idx` ON `ledger` (`org_id`,`created_at`);--> statement-breakpoint
 CREATE TABLE `outbox` (
 	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
@@ -65,7 +71,7 @@ CREATE TABLE `reservation` (
 	`created_at` integer NOT NULL
 );
 --> statement-breakpoint
-CREATE UNIQUE INDEX `reservation_key_uidx` ON `reservation` (`app_id`,`idempotency_key`);--> statement-breakpoint
+CREATE UNIQUE INDEX `reservation_key_uidx` ON `reservation` (`app_id`,`meter`,`idempotency_key`);--> statement-breakpoint
 CREATE INDEX `reservation_expiry_idx` ON `reservation` (`status`,`expires_at`);--> statement-breakpoint
 CREATE TABLE `subject` (
 	`org_id` text PRIMARY KEY NOT NULL,

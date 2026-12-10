@@ -54,9 +54,13 @@ export interface UsageClient {
     amount: number,
     options: { readonly key: string; readonly ttl?: number; readonly ref?: string },
   ): Promise<Reservation>;
-  commit(reservationId: string, amount: number): Promise<UsageWrite>;
+  /**
+   * `committed` is what was recorded. It is less than `amount` when that is more than the
+   * reservation plus 10%, or when the reservation had expired and less was left.
+   */
+  commit(reservationId: string, amount: number): Promise<UsageWrite<{ committed: number }>>;
   release(reservationId: string): Promise<UsageWrite>;
-  /** At most 50 events a call. */
+  /** At most 50 events a call. Not for credits meters, which go through `reserve`. */
   record(events: readonly UsageEvent[]): Promise<UsageWrite<RecordCounts>>;
   setGauge(
     orgId: string,
@@ -78,8 +82,12 @@ interface Answer {
 
 export function createUsageClient(config: UsageClientConfig): UsageClient {
   const base = new URL(config.url);
-  if (base.protocol !== "https:" && base.protocol !== "http:") {
-    throw new Error("The billing server URL must use http or https.");
+  // Plain HTTP would show the token on the network. It is allowed on this machine, and
+  // with a custom `fetch` (a service binding never leaves Cloudflare).
+  const local = ["localhost", "127.0.0.1", "[::1]"].includes(base.hostname);
+  const plainAllowed = base.protocol === "http:" && (local || config.fetch !== undefined);
+  if (base.protocol !== "https:" && !plainAllowed) {
+    throw new Error("The billing server URL must use https.");
   }
   const doFetch = config.fetch ?? globalThis.fetch.bind(globalThis);
 
@@ -142,9 +150,13 @@ export function createUsageClient(config: UsageClientConfig): UsageClient {
       return unavailable(meter);
     },
 
-    commit(reservationId, amount) {
+    async commit(reservationId, amount) {
       const path = `/v1/reservations/${encodeURIComponent(reservationId)}/commit`;
-      return write("POST", path, { amount });
+      const answer = await call("POST", path, { amount });
+      const committed = answer?.body["committed"];
+      return answer?.status === 200 && typeof committed === "number"
+        ? { ok: true, committed }
+        : { ok: false, error: errorCode(answer) };
     },
 
     release(reservationId) {

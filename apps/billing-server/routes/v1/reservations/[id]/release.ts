@@ -8,6 +8,6 @@ export const POST = defineHandler(async (c) => {
   if (caller instanceof Response) return caller;
   return respond(async () => {
     const id = c.req.param("id") ?? "";
-    return json(200, await release(usageContext(), caller.id, id));
+    return json(200, await release(usageContext(), caller, id));
   });
 });

@@ -14,8 +14,15 @@ function client(respond: () => Response | Promise<Response>) {
 const unavailable = { allowed: false, reason: "billing_unavailable" };
 
 describe("createUsageClient", () => {
-  it("rejects a URL that is not http or https", () => {
-    expect(() => createUsageClient({ url: "ftp://x", token: () => "t" })).toThrow();
+  it("sends the token over https only, except locally or through a binding", () => {
+    const make =
+      (url: string, extra: { fetch?: typeof fetch } = {}) =>
+      () =>
+        createUsageClient({ url, token: () => "t", ...extra });
+    expect(make("ftp://x")).toThrow();
+    expect(make("http://billing.example.com")).toThrow();
+    expect(make("http://localhost:5183")).not.toThrow();
+    expect(make("http://billing", { fetch })).not.toThrow();
   });
 
   it("reserves with the token, the key and no redirect following", async () => {
@@ -73,6 +80,11 @@ describe("createUsageClient", () => {
       const result = await usage.reserve("org1", "demo.credits", 1, { key: "k" });
       expect(result).toMatchObject(unavailable);
     }
+  });
+
+  it("says what a commit recorded", async () => {
+    const { usage } = client(() => Response.json({ reservationId: "r1", committed: 11 }));
+    expect(await usage.commit("r1", 50)).toEqual({ ok: true, committed: 11 });
   });
 
   it("tells a retryable failure from a final one on commit", async () => {

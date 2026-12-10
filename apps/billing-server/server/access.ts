@@ -3,19 +3,18 @@
 import { can, ErrorCode, type Principal } from "@kiffcollective/bouncer-core";
 
 /**
- * Usage may be written only by a machine client holding `usage:write`.
+ * Usage may be written only by a machine client holding `usage:write`. Which meters it may
+ * touch comes from the operator's client list (services/clients.ts).
  *
- * Tradeoff, flagged (DECISIONS): such a client may write for any organization and any
- * meter, because a machine token belongs to no organization. A leaked app secret can use
- * up another app's allowances until the operator deletes the client.
+ * Trust assumption (SPEC 18): a registered client may act for any organization on its own
+ * app's meters. A machine token belongs to no organization, and an app serves many.
  */
-export function mayWriteUsage(principal: Principal): boolean {
+export function isUsageClient(principal: Principal): boolean {
   return principal.kind === "client" && can(principal, "usage", "write");
 }
 
-/** Usage writers read any organization; people read the one they act for. */
+/** People read the organization they act for. Clients go through `isUsageClient`. */
 export function mayReadAllowances(principal: Principal, orgId: string): boolean {
-  if (mayWriteUsage(principal)) return true;
   return principal.orgId === orgId && can(principal, "billing", "read");
 }
 

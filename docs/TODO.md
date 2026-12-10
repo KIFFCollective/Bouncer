@@ -73,9 +73,8 @@ Open work. **[Agent]** items a coding agent can do. **[Operator]** items need th
 
 - [ ] **[Operator]** Billing server (U1), when wanted: deploy it by
       `docs/guides/billing-server.md`.
-- [ ] **[Operator]** Billing server: decide whether each app's machine client should be
-      limited to its own meters. Today any `usage:write` client can write for any
-      organization and meter (DECISIONS).
+- [ ] **[Operator]** Billing server, before it faces untrusted load: add a rate limit
+      rule for its `/v1` routes in Cloudflare. The app has none.
 
 ## Agent
 

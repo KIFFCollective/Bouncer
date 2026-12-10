@@ -44,6 +44,16 @@ export const assignBody = z.object({
   status: z.enum(["active", "past_due", "canceled"]),
 });
 
+const clientId = z.string().regex(/^[A-Za-z0-9_-]{1,200}$/);
+
+/** `app` is the first part of the app's meter names. */
+export const clientBody = z.object({
+  clientId,
+  app: z.string().regex(/^[a-z][a-z0-9_]{0,39}$/),
+});
+
+export const removeClientBody = z.object({ clientId });
+
 export const adjustBody = z.object({
   orgId,
   meter,

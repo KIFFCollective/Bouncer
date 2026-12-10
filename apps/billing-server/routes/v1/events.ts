@@ -9,6 +9,6 @@ export const POST = defineHandler(async (c) => {
   if (caller instanceof Response) return caller;
   return respond(async () => {
     const events = await readBody(c.req.raw, eventsBody);
-    return json(200, await record(usageContext(), caller.id, events));
+    return json(200, await record(usageContext(), caller, events));
   });
 });

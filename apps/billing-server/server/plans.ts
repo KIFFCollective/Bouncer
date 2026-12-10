@@ -7,7 +7,10 @@
 import type { MeterKind } from "@kiffcollective/bouncer-core";
 
 export interface Catalog {
-  /** Meter name to kind. A meter has one kind in every plan. */
+  /**
+   * Meter name to kind. A meter has one kind in every plan. Name it `<app>.<what>`: the
+   * first part is the app that owns it, and only that app's clients may use it.
+   */
   readonly meters: Readonly<Record<string, MeterKind>>;
   readonly plans: Readonly<
     Record<

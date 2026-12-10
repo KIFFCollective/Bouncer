@@ -60,10 +60,20 @@ export const reservation = sqliteTable(
     createdAt: integer("created_at").notNull(),
   },
   (table) => [
-    uniqueIndex("reservation_key_uidx").on(table.appId, table.idempotencyKey),
+    uniqueIndex("reservation_key_uidx").on(table.appId, table.meter, table.idempotencyKey),
     index("reservation_expiry_idx").on(table.status, table.expiresAt),
   ],
 );
+
+/**
+ * Which app each machine client belongs to. A client may use only the meters that start
+ * with its app's name. A client with no row may use nothing.
+ */
+export const appClient = sqliteTable("app_client", {
+  clientId: text("client_id").primaryKey(),
+  app: text("app").notNull(),
+  updatedAt: integer("updated_at").notNull(),
+});
 
 /** Rows are only ever added. A correction is a new `adjustment` row with a reason. */
 export const ledger = sqliteTable(
@@ -86,7 +96,7 @@ export const ledger = sqliteTable(
     actorUserId: text("actor_user_id"),
   },
   (table) => [
-    uniqueIndex("ledger_key_uidx").on(table.appId, table.idempotencyKey),
+    uniqueIndex("ledger_key_uidx").on(table.appId, table.meter, table.idempotencyKey),
     index("ledger_org_idx").on(table.orgId, table.createdAt),
   ],
 );
@@ -130,11 +140,12 @@ export const auditEvent = sqliteTable(
     createdAt: integer("created_at")
       .notNull()
       .default(sql`(unixepoch() * 1000)`),
-    /** `plan.assign` or `balance.adjust`. */
+    /** `plan.assign`, `balance.adjust`, `client.register` or `client.remove`. */
     action: text("action").notNull(),
     actorUserId: text("actor_user_id").notNull(),
-    orgId: text("org_id").notNull(),
-    /** JSON with the plan, meter, amount and reason. */
+    /** Null for changes that concern no organization, such as registering a client. */
+    orgId: text("org_id"),
+    /** JSON with the plan, meter, amount, client and reason. */
     detail: text("detail").notNull(),
   },
   (table) => [index("audit_event_org_idx").on(table.orgId)],

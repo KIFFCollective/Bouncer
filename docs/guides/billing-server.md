@@ -25,9 +25,11 @@ An agent does not do these. They create a Worker and a D1 database and set secre
 
 1. On the auth server's clients page, create a machine client with the scope
    `usage:write` only and the billing server as its resource. One client per app.
-2. The app gets a token with the `client_credentials` grant and
+2. On the billing server's page, register the client id to the app's name. The app may
+   then use the meters named `<app>.<what>`, and no others.
+3. The app gets a token with the `client_credentials` grant and
    `resource=<billing origin>`, and caches it until shortly before it expires.
-3. Call the server with `@kiffcollective/bouncer-kit/usage`:
+4. Call the server with `@kiffcollective/bouncer-kit/usage`:
 
 ```ts
 const usage = createUsageClient({ url: env.BOUNCER_BILLING_URL, token: machineToken });
@@ -42,11 +44,13 @@ try {
 }
 ```
 
-Check the result of `commit`. `billing_unavailable` means try again later with the same
+`commit` records at most the reservation plus 10%, so reserve an honest upper bound; it
+returns what it recorded. Check the result of `commit`. `billing_unavailable` means try again later with the same
 reservation, or the work goes uncharged once the reservation expires.
 
-A `usage:write` client can write usage for any organization and meter, so treat its secret
-like the billing server's own. Delete the client to cut it off.
+A registered client can use its app's meters for every organization, so keep its secret
+safe. To cut it off at once, remove it on the billing server's page, then delete it on the
+auth server.
 
 ## Local smoke test
 

@@ -413,7 +413,21 @@ section 4.
   - A refused reservation stores nothing, so the same key is looked at again later. A
     repeat of a closed reservation answers 409 `reservation_closed`; a key reused for
     another request answers 409 `idempotency_conflict`.
-  - Keys are unique per OAuth client. Replacing an app's client starts a new key space.
+  - Keys are unique per OAuth client and meter. Replacing an app's client starts a new
+    key space.
   - A commit after the reservation expired is recorded, because the work was done.
-  - Tradeoff, not settled: a `usage:write` client may write for any organization and
-    meter. Limiting a client to its own meters needs per-client setup (TODO).
+- 2026-12-09: Changes from the security review of U1 (SPEC 18 rules):
+  - Machine clients are least privilege: the operator registers each client id to an app,
+    and a client reads and writes only that app's meters. Kept in a billing server table,
+    not in a token claim or the auth server, so nothing about `Principal` changes.
+  - Not restricted by organization: it cannot be derived safely, since a machine token has
+    no organization and an app serves many. Recorded as a trust assumption in SPEC 18.
+  - A commit records at most the reservation plus 10%, and after expiry at most what is
+    still available. Capped, not refused, so an under-estimate is still charged. The kit's
+    `commit` returns what was recorded.
+  - `record` refuses credits meters. A used key with a different write is a conflict.
+  - A gauge `asOf` more than 5 minutes ahead is refused; a smaller lead counts as now.
+  - The kit sends the token over plain HTTP only to this machine or a custom `fetch`.
+  - Not built: rate limits and a check that an organization exists (the billing server
+    cannot ask auth about organizations). Charging a commit to the period of its
+    reservation: a commit across a month end counts in the new month.
