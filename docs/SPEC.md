@@ -1,8 +1,9 @@
 # Bouncer Spec
 
-Status: v0.9, 2026-12-01. Decisions confirmed, including D17 to D28 (outside identity
-linking, section 17). M0 to M4 done, M6 S1 code done (see
-`docs/roadmap/v1.md`).
+Status: v0.10, 2026-12-09. Decisions confirmed, including D17 to D28 (outside identity
+linking, section 17). M0 to M4 done, M6 S1 to S3 done (see `docs/roadmap/v1.md`).
+Usage and billing (section 18, D29 to D39) is accepted as planning only, outside v1
+(`docs/roadmap/usage.md`).
 
 ## 1. Purpose
 
@@ -123,6 +124,25 @@ questions, the same day.
 | D26 | Some roles need two or more sign-in methods on the account. Organization owner is the first | An owner account with one method is one lost or hijacked method away from losing or leaking the organization | Which roles, what counts as a method, and what happens to existing single-method owners are settled in M6 S2 |
 | D27 | An invitation can be accepted by a person who already has an account: signed in, they redeem it, and may link a new outside identity in the same flow under D22 | Otherwise an invited person with an account would need a second account | The invitation still never matches on email from an outside provider (D18, D21) |
 | D28 | Mastodon instances and IndieAuth domains are allowlisted. The list is empty by default | Anyone can run these issuers (section 17 threat note), so fail closed | The operator maintains the list. Revisit if open sign-in is wanted |
+
+### Usage and billing decisions
+
+From the operator's answer to `docs/research/quotas-and-billing.md` on 2026-12-09.
+Planning only: nothing is built. No payment provider is selected (section 18).
+
+| ID  | Decision | Why | Cost or revisit when |
+| --- | -------- | --- | -------------------- |
+| D29 | Limits come in three kinds: hard quotas (on a level, such as stored bytes, or on a count per period, such as posts a month), prepaid credits, and metered usage billed later. One ledger holds all of them | Each needs a different check: compare a level, reserve from a balance, or only record | None expected |
+| D30 | Bouncer owns plans, allowances and the usage ledger, and decides "allowed or not" without calling a provider. A provider only handles money, through a provider-neutral adapter. The first adapter is `manual` (the operator assigns plans, no money moves). The real provider is a later, open decision | Apps keep working when a provider is down, no provider enforces limits at the moment of use anyway, and providers can be swapped | Two ledgers to reconcile once money moves: ours for access, the provider's for invoices |
+| D31 | Billing lives in a new template app, `apps/billing-server` (name open), not in `auth-server`. It is a kit consumer: apps call it with Bouncer machine tokens | Keeps auth's D1 and secrets apart, proves the kit, optional to deploy (D2 style) | One more Worker and D1 per deployment that meters |
+| D32 | The billing subject is the organization. A principal without an `orgId` is refused metered features | Principals already act in one organization (section 10) | A solo user needs a personal organization. A per-member cap can be a meter dimension later |
+| D33 | No provider's Better Auth plugin goes into `auth-server`. Provider code lives only in billing server adapters | Those plugins are user-first, tie Bouncer to one provider, and would not follow D8's exact version | Any provider SDK in the billing server is a dependency to approve |
+| D34 | Vocabulary: plan, allowance, meter, ledger. `entitlements` keeps meaning role permissions in tokens | Avoids two meanings for one word | None |
+| D35 | `Principal` and token claims do not change. Allowances are read from the billing server, not carried in tokens | `Principal` stays minimal; claims are frozen for 15 minutes (D5) and allowances change faster | One call per expensive action |
+| D36 | Plan limits are refused with HTTP 402 and `quota_exceeded` or `insufficient_credits`. 429 stays for rate limits (`rate_limited`) | Lets clients tell "buy more" from "slow down" | An app whose clients cannot show 402 well (git-lfs in Hoard) may use another status; checked in that app |
+| D37 | A past-due subject keeps access for 7 days. If the billing server is unreachable, expensive meters fail closed; an app may choose to fail open for cheap meters and backfill with the same idempotency keys | Fail closed (section 3) where it costs money; no outage for trivial counts | Grace length revisited when a real provider is chosen |
+| D38 | Apps call it through a new kit entry point, `@kiffcollective/bouncer-kit/usage`, with no new dependency | D9: small bundles; apps that do not meter do not load it | Revisit a separate package if it grows |
+| D39 | Exact counters use D1 with conditional updates. A Durable Object per organization only if D1 contention shows | Simplest, and the claim pattern KIFF apps already use | Whether Void supports app-defined Durable Objects is VERIFY |
 
 ## 5. Architecture
 
@@ -412,6 +432,7 @@ Milestones M0 to M5 live in `docs/roadmap/v1.md`. Later work, not v1:
   sign-in methods per user is the simplest recovery story for a lost method, though not
   for an auth server outage.
 - A stable `1.0.0` API.
+- Usage and billing (section 18), planned in `docs/roadmap/usage.md`.
 
 ## 16. Open questions and unverified claims
 
@@ -550,3 +571,100 @@ Answered by the operator 2026-11-21:
 4. Start with an allowlist of Mastodon instances and IndieAuth domains (D28).
 5. D8 now tracks Better Auth's latest stable release, so Bouncer is no longer held to
    Void's copy.
+
+## 18. Usage and billing (planned)
+
+Status: accepted by the operator 2026-12-09 as planning only (D29 to D39). Not in v1.
+Nothing is built. Milestones in `docs/roadmap/usage.md`; research, provider comparison
+and per-app examples in `docs/research/quotas-and-billing.md`. Nothing here changes
+`verify()`, `can()`, `Principal` or the credential formats.
+
+**No payment provider is selected.** The plan is provider agnostic. Polar, Stripe
+Billing, Stripe Managed Payments, Paddle and others are candidates in the research, not
+choices. Choosing one is an open operator decision, taken before milestone U3.
+
+### Who owns what
+
+```
+ app (Hoard, Paparazzi, ...)                  provider adapter (manual first; real one open)
+   | kit usage client: check, reserve,          ^  checkout, portal, usage export
+   | commit, release, record                    |  signed webhooks
+   v  (Bearer machine token, scope usage:write) |
+ billing server (Void app, own D1) -------------+
+   plans, allowances, balances, reservations,
+   usage ledger, outbox, webhook inbox
+   | verifies tokens with the kit like any app (D4)
+   v
+ auth server (unchanged)
+```
+
+- Bouncer owns plans, allowances per organization, the usage ledger, and the decision
+  "allowed or not" (D30, D32). It never waits on a provider to decide.
+- An adapter owns customers, checkout, the customer portal, invoices, refunds and tax (if
+  the provider is a merchant of record), turns provider webhooks into a few normalized
+  events, and accepts usage exports idempotently.
+- A provider never grants roles or permissions, only plans and allowances. This carries
+  D17's rule over to payment providers.
+
+### Limit kinds (D29)
+
+| Kind | Check | Example |
+| ---- | ----- | ------- |
+| Hard quota on a level (gauge) | current level + request <= cap; the level also goes down | Hoard stored bytes, repos |
+| Hard quota on a count per period | count in period + request <= cap | posts a month |
+| Prepaid credits | reserve before work, commit actual after, release on failure | Paparazzi sandbox seconds |
+| Metered usage (postpaid) | record only; an optional spending cap makes it a quota | hosted posts, billed in arrears |
+
+### Interfaces (shapes, not final)
+
+- `core`: types and constants only (`MeterKind`, `UsageDecision`, error codes
+  `quota_exceeded` and `insufficient_credits`, D36). New catalog permissions
+  `billing:read` and `billing:manage` for organization owners and admins, and a machine
+  scope `usage:write` the operator assigns to each app's client (D3).
+- Billing server HTTP: `GET /v1/subjects/:orgId/allowances`, `POST /v1/check`,
+  `POST /v1/reservations` with `/commit` and `/release`, `POST /v1/events` (batch,
+  `{ inserted, duplicates }`), `PUT /v1/gauges/:orgId/:meter` (absolute level),
+  `POST /v1/webhooks/:provider`.
+- Kit entry point `@kiffcollective/bouncer-kit/usage` (D38): `check`, `reserve`,
+  `commit`, `release`, `record`, plain `fetch` with an optional service binding.
+- Adapter: `ensureCustomer`, `checkoutUrl`, `portalUrl`, `exportUsage` (idempotent),
+  `parseWebhook` (verifies the signature), `fetchSubscription` (for reconciliation).
+
+### Rules
+
+- Every usage write carries an idempotency key the app already has (job id, delivery
+  id, object id). The ledger has a unique index on (app, key); a repeat returns the first
+  result. The same key goes to the provider. Events are never edited; corrections are
+  operator adjustments with a reason.
+- Reservations: one conditional `UPDATE` that succeeds only if enough balance is left,
+  with a TTL. A cron releases expired reservations. A commit above the reservation is
+  recorded and may leave a small overdraft (simplicity over strictness, flagged).
+- Webhooks: verify, store in an inbox keyed by the provider's event id, answer 2xx, then
+  process. Each webhook is a nudge to fetch current state, so order and duplicates do not
+  matter. A daily reconcile catches lost webhooks.
+- Outages (D37): provider down means no checkout and usage waits in the D1 outbox
+  (Void queues have no dead-letter queue, TECH_STACK trap 9); billing server down means
+  the kit returns `billing_unavailable`, expensive meters fail closed.
+- Allowances are never cached in tokens (D35). Apps' MCP tools return refusals as tool
+  errors with a plain message and an upgrade link; spending actions stay out of MCP.
+
+### Apps
+
+- Paparazzi: credits for sandbox seconds, reserved at job submit with the job id as the
+  key, committed by the queue consumer; a concurrency cap and retention per plan. Needs
+  Paparazzi on the kit, or at least on machine tokens.
+- Hoard: gauges for stored LFS bytes and repos per namespace, reserved in the LFS batch
+  handler and corrected by a nightly R2 count. Needs Hoard on the kit and a namespace to
+  organization mapping first. Whether forks and `.trash/` count is Hoard's decision.
+- Postarella: out of scope. It is single-tenant and lists billing as a non-goal; usage
+  billing would only apply to a hosted copy, which is Postarella's decision.
+
+### Open items (later, not now)
+
+- Choosing the real payment provider, and whether it must be a merchant of record.
+- Tax and legal questions, to handle with an accountant or adviser before any money
+  moves: VAT registration abroad and whether a merchant of record removes it; who is the
+  seller on the invoice; refund and consumer rights terms; the provider's acceptable use
+  rules for each product. None of these is settled here.
+- VERIFY before U1: whether Void supports app-defined Durable Objects (only needed if
+  D39's upgrade path is used).

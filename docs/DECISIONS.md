@@ -379,3 +379,11 @@ section 4.
   could not run.
 - 2026-12-09: The operator ran the M4 live token check on auth.kiff.website and
   demo.kiff.website (`docs/guides/m4-token-check.md`), and it passed. M4 is done.
+- 2026-12-09: Usage and billing accepted by the operator as planning only, outside v1
+  (`docs/research/quotas-and-billing.md`, SPEC section 18, `docs/roadmap/usage.md`). The
+  design and the limit kinds are accepted (D29, D30). No payment provider is selected:
+  the plan is provider agnostic, the first adapter is `manual`, and the real provider is
+  a later, open decision; Polar, Stripe and the others stay candidates in the research.
+  The other recommendations that do not depend on a provider are accepted as D31 to D39.
+  Postarella stays out unless it decides to host. Tax and legal points are open items
+  for later (TODO), not settled.
