@@ -431,3 +431,6 @@ section 4.
   - Not built: rate limits and a check that an organization exists (the billing server
     cannot ask auth about organizations). Charging a commit to the period of its
     reservation: a commit across a month end counts in the new month.
+- 2026-12-10: Version policy: caret ranges plus the lockfile; exact pins only for holds
+  recorded here. save-exact removed. This replaces the 2026-11-13 "one exact version"
+  rule. Better Auth and its plugins still resolve to one version; they are not pinned.

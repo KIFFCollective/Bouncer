@@ -14,8 +14,7 @@ Session rules for coding agents working on Bouncer.
 ## Rules
 
 - This is a pnpm workspace. Use `pnpm`, never `npm` or `yarn`. Commit `pnpm-lock.yaml`.
-  Ranges in `package.json` are fine, except Better Auth and its plugins, which share one
-  exact version.
+  Caret ranges plus the lockfile; exact pins only for a hold recorded in `docs/DECISIONS.md`.
 - Ask before adding any dependency. `core` has none. `kit` has only `jose`.
 - `core` imports nothing. `kit` imports `core` only. Nothing imports `auth-server`.
 - Business logic in `auth-server` lives in `server/services/*`.
