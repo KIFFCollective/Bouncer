@@ -45,11 +45,13 @@ Open work. **[Agent]** items a coding agent can do. **[Operator]** items need th
 - [ ] **[Operator]** Check that a demo.kiff.website access token carries the
       `https://demo.kiff.website` audience: sign in to demo.kiff.website through OAuth and
       call its API with the Bearer token. An agent cannot get a production token alone.
+      Steps: `docs/guides/m4-token-check.md`.
 - [x] **[Operator]** M6 S3 on auth.kiff.website: sign in with a Bluesky account through an
       invitation, sign in again, link Bluesky to another account and remove it. All five
       steps passed with real Bluesky accounts (2026-12-09).
 - [ ] **[Operator]** Before M6 S4: the allowlist of Mastodon instances and IndieAuth
       domains (D28).
+      For an IndieAuth test identity, see `docs/guides/indieauth-testing.md`.
 - [ ] **[Operator]** Later: add an npm automation token for `@kiffcollective` to CI
       secrets before the first release (D12).
 

@@ -377,3 +377,5 @@ section 4.
   and removing a link. This proves the atproto callback (the token exchange and the `sub`
   re-resolved to the same authorization server) on Workers, the part the 2026-11-21 spike
   could not run.
+- 2026-12-09: The operator ran the M4 live token check on auth.kiff.website and
+  demo.kiff.website (`docs/guides/m4-token-check.md`), and it passed. M4 is done.
