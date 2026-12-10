@@ -643,7 +643,7 @@ choices. Choosing one is an open operator decision, taken before milestone U3.
   scope `usage:write` the operator assigns to each app's client (D3).
 - Billing server HTTP: `GET /v1/subjects/:orgId/allowances`, `POST /v1/check`,
   `POST /v1/reservations` with `/commit` and `/release`, `POST /v1/events` (batch,
-  `{ inserted, duplicates, rejected: [{ id, error }]` ), `PUT /v1/gauges/:orgId/:meter` (absolute level),
+  `{ inserted, duplicates, rejected: [{ id, error }] }`), `PUT /v1/gauges/:orgId/:meter` (absolute level),
   `POST /v1/webhooks/:provider`.
 - Kit entry point `@kiffcollective/bouncer-kit/usage` (D38): `check`, `reserve`,
   `commit`, `release`, `record`, plain `fetch` with an optional service binding.
