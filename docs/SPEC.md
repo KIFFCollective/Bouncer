@@ -96,7 +96,7 @@ All decisions below were confirmed by the operator on 2026-11-07. Each has a lin
 | D5  | v1 accepts JWT access tokens only, no opaque tokens                                                      | Verify locally against the JWKS                                                                                       | Claims are frozen until expiry, so keep lifetimes short                                                                                                               |
 | D6  | Apps are Void native apps. Login, consent and key pages are server-rendered Svelte 5 Void pages          | No React (author preference). Matches the standard stack. Void routes run on Hono, which answers the old Hono question | Svelte files are not type-checked under TypeScript 7 (TECH_STACK trap 9.4), so page logic lives in `.ts` files                                                         |
 | D7  | One pnpm workspace holds every package and app                                                           | pnpm workspaces make cross-package links and per-package scripts simple                                               | Differs from the npm default in TECH_STACK. Covered by TECH_STACK module 8.5                                                                                          |
-| D8  | Better Auth and its plugins track the latest stable Better Auth release, all on one exact version. Raise it whenever a newer stable release exists | Bouncer must not fall behind Better Auth features. Void declares a range (`^1.7.11` at Void `1.4.0`), so pnpm gives Void the same copy | A release outside Void's range needs a Void upgrade first. Each raise is checked with `check`, `test` and the smoke scripts. Changed by the operator 2026-11-21 |
+| D8  | Better Auth and its plugins track the latest stable Better Auth release, all on one version. Raise it whenever a newer stable release exists | Bouncer must not fall behind Better Auth features. Void declares a range (`^1.7.11` at Void `1.4.0`), so pnpm gives Void the same copy | A release outside Void's range needs a Void upgrade first. Each raise is checked with `check`, `test` and the smoke scripts. Changed by the operator 2026-11-21 |
 | D9  | `kit` depends only on `jose`. Hono is an optional peer dependency used by `requirePermission`            | Small Worker bundles. Apps that only use page loaders do not need the middleware                                      | No `zod` in `kit`: config is checked with plain code so `kit` does not force a `zod` version on apps. This is a simplicity versus consistency tradeoff with TECH_STACK |
 | D10 | `auth-server` uses Better Auth's OAuth provider plugin, not the `mcp()` plugin                           | This server is a general OAuth provider for many apps. Overrides TECH_STACK 8.2, which is for one app serving MCP      | VERIFY the plugin works through Void's `defineAuth`. The OIDC provider plugin is deprecated and not used                                                               |
 | D11 | CI runs `demo-app` against a locally started `auth-server` on each change                                | The examples are the integration tests. Overrides the TECH_STACK rule that smoke scripts never run in CI               | Slower CI. VERIFY that both apps start under `vp dev` in CI and share cookies on `localhost`                                                                          |
@@ -195,9 +195,9 @@ are validated by calling auth.
 
 ## 6. Stack per workspace
 
-Versions are the ones listed in `docs/TECH_STACK.md` section 3. The lockfile fixes exact
-versions; `package.json` may use ranges, except Better Auth and its plugins, which share
-one exact version (TECH_STACK 8.1).
+Versions are the ones listed in `docs/TECH_STACK.md` section 3. Version policy: caret
+ranges plus the lockfile; exact pins only for a hold recorded in `docs/DECISIONS.md`
+(TECH_STACK 8.1).
 
 | Concern         | `core`, `kit` (libraries)                                   | `auth-server`, `demo-app` (Void apps)                         |
 | --------------- | ----------------------------------------------------------- | ------------------------------------------------------------- |

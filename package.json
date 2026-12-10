@@ -4,7 +4,7 @@
   "type": "module",
   "packageManager": "pnpm@12.16.1",
   "engines": {
-    "node": ">=24.21.0"
+    "node": "^24.22.0 || >=26.12.0"
   },
   "scripts": {
     "check": "pnpm -r run check && pnpm -r run test --reporter=dot",
@@ -13,7 +13,7 @@
     "build": "pnpm -r run build"
   },
   "devDependencies": {
-    "typescript": "7.0.2",
-    "vite-plus": "1.9.0"
+    "typescript": "^7.0.2",
+    "vite-plus": "^1.9.0"
   }
 }
