@@ -2,7 +2,8 @@
 // Bouncer. Covers dynamic client registration for public native clients (PKCE, no secret,
 // loopback redirect, always consent), the organization choice during authorization, an
 // outside identity on the authorize path, offline_access refresh tokens, and the
-// trailing-slash resource form MCP clients send.
+// trailing-slash resource form MCP clients send, and the audience binding (D57): no
+// authorization without a resource, and no other audience at the exchange or refresh.
 //
 //   pnpm --filter auth-server dev                       (terminal 1)
 //   pnpm --filter demo-app dev                          (terminal 2)
@@ -35,6 +36,8 @@ const mockPort = Number(process.env.MOCK_PORT ?? "5190");
 const runId = Date.now().toString(36);
 const authOrigin = new URL(authUrl).origin;
 const appOrigin = new URL(appUrl).origin;
+// The second configured audience of the settings above, which every registration is linked to.
+const otherAudience = process.env.OTHER_AUDIENCE ?? "http://localhost:5182";
 const mockOrigin = `http://localhost:${mockPort}`;
 // Loopback redirect of a native client. Nothing listens here: the script reads the code
 // from the redirect's Location header.
@@ -581,6 +584,55 @@ async function main(): Promise<void> {
     `got ${result.status} ${JSON.stringify(result.principal)}`,
   );
 
+  // The audience is the authorized one and nothing else (D57). The person has consented,
+  // so each authorization below answers with a code straight away.
+  const freshCode = async () => {
+    const proof = pkce();
+    const target = await authorizeTarget(
+      await person.request(
+        "GET",
+        authorizePath(client.client_id ?? "", proof.challenge, appOrigin, "openid demo:read"),
+      ),
+    );
+    return { code: target?.searchParams.get("code") ?? "", code_verifier: proof.verifier };
+  };
+  const exchange = {
+    grant_type: "authorization_code",
+    client_id: client.client_id,
+    redirect_uri: redirectUri,
+  };
+  const widened = await tokenRequest({
+    ...exchange,
+    ...(await freshCode()),
+    resource: otherAudience,
+  });
+  check(
+    widened.status === 400 && widened.body.error === "invalid_target",
+    "the code exchange refuses an audience the authorization did not name",
+    `got ${widened.status} ${JSON.stringify(widened.body.error ?? "")}`,
+  );
+  const unnamed = await tokenRequest({ ...exchange, ...(await freshCode()) });
+  const unnamedAudience =
+    typeof unnamed.body.access_token === "string"
+      ? [jwtClaims(unnamed.body.access_token).aud].flat()
+      : [];
+  check(
+    unnamedAudience.includes(appOrigin) && !unnamedAudience.includes(otherAudience),
+    "a code exchange naming no resource gets the authorized audience only",
+    `got ${unnamed.status} ${JSON.stringify(unnamedAudience)}`,
+  );
+  const widenedRefresh = await tokenRequest({
+    grant_type: "refresh_token",
+    refresh_token: refreshToken,
+    client_id: client.client_id,
+    resource: otherAudience,
+  });
+  check(
+    widenedRefresh.status === 400 && widenedRefresh.body.error === "invalid_target",
+    "the refresh grant refuses an audience the authorization did not name",
+    `got ${widenedRefresh.status} ${JSON.stringify(widenedRefresh.body.error ?? "")}`,
+  );
+
   // 7. The refresh grant, with the same slashed resource and still no secret.
   tokens = await tokenRequest({
     grant_type: "refresh_token",
@@ -644,6 +696,27 @@ async function main(): Promise<void> {
     "a resource that is no configured audience is refused with invalid_target",
     strangerTarget?.href ?? "",
   );
+
+  // A self-registered client must name its audience (D57), signed in or not.
+  for (const [label, browser] of [
+    ["signed in", person],
+    ["signed out", new Browser()],
+  ] as const) {
+    const path = new URL(
+      authorizePath(client.client_id, pkce().challenge, appOrigin, "openid demo:read"),
+      authUrl,
+    );
+    path.searchParams.delete("resource");
+    const target = await authorizeTarget(await browser.request("GET", path.pathname + path.search));
+    check(
+      target?.origin === new URL(redirectUri).origin &&
+        target.searchParams.get("error") === "invalid_target" &&
+        target.searchParams.get("state") === `state-${runId}` &&
+        !target.searchParams.has("code"),
+      `a public client naming no resource is refused with invalid_target (${label})`,
+      target?.href ?? "",
+    );
+  }
 
   // 10. An outside identity finishes an authorization (B4). The identity is linked to
   //     the administrator first, as smoke-m6 does; then a signed-out browser uses it

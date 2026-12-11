@@ -624,3 +624,21 @@ section 4.
 - 2026-12-10: The consent page shows the redirect URI. A client that registered itself
   chose its own name, so the name alone does not tell the person which app they are
   allowing.
+- 2026-12-10: A public client must name a `resource` at authorize (D57, the owner's
+  decision, closing the PR 22 review item). Without one the plugin stores no audience with
+  the code, and the exchange could then name any audience the registration is linked to,
+  which with open registration is all of them. `server/public-client-resource.ts`, a
+  Better Auth before hook on `/oauth2/authorize`, gives such a request a `resource` no
+  deployment can configure, so the plugin answers `invalid_target` on the client's
+  redirect URI only after it has validated the client and that URI. Tradeoff: the error
+  description carries a marker URN instead of a sentence of our own, against copying the
+  plugin's redirect URI matching, where a mistake would be an open redirect. With the
+  audience listed, the plugin's own subset checks on the code exchange and refresh refuse
+  any other one (1.7.29, `checkVerificationValue` and `handleRefreshTokenGrant`; pinned by
+  `smoke-p3.ts`), and a token request naming none gets the authorized one. "Public" means
+  `token_endpoint_auth_method: "none"`. Checked in the repo: no existing client is
+  affected. demo-app only verifies tokens, the admin UI creates confidential clients only,
+  the machine client and billing guide use `client_credentials`, API keys are not OAuth,
+  the device grant is not enabled, and `smoke-p3.ts` is the only public client and sends
+  `resource`. Open registration is not deployed, so no older code or refresh token without
+  an audience exists.

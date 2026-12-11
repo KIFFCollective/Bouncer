@@ -498,6 +498,23 @@ async function main(): Promise<void> {
       "a first-party client gets a code with no consent screen",
       fpTarget?.href ?? "",
     );
+    // Only public clients must name a resource (D57); a confidential one still may not.
+    const bare = new URL(
+      authorizePath(firstPartyClient.clientId, pkce().challenge, appOrigin).replace(
+        "scope=openid+demo%3Aread+demo%3Awrite",
+        "scope=openid+demo%3Aread",
+      ),
+      authUrl,
+    );
+    bare.searchParams.delete("resource");
+    const bareTarget = await authorizeTarget(
+      await person.request("GET", bare.pathname + bare.search),
+    );
+    check(
+      (bareTarget?.searchParams.get("code") ?? "") !== "",
+      "a confidential client may still authorize without a resource",
+      bareTarget?.href ?? "",
+    );
   } else {
     check(false, "admin creates a first-party client", `got ${firstParty.status}`);
   }

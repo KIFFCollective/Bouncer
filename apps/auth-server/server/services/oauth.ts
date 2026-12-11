@@ -138,6 +138,8 @@ export interface ConsentRequest {
   /**
    * The request named no app, so the client may name any of `audiences` when it exchanges
    * the code (the plugin only holds it to resources the authorization request listed).
+   * Only an administrator's confidential client gets here without one: a public client
+   * is refused at authorize (public-client-resource.ts, D57).
    */
   readonly anyAudience: boolean;
   readonly clientName: string;

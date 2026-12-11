@@ -190,6 +190,7 @@ invite-only; only client registration opens.
 | D54 | Dynamic client registration is open for public native clients only, behind `AUTH_OAUTH_DCR=public` (default `off`): PKCE required, no secret, loopback `http` or private-use redirect URIs, consent always shown, rate limited, never a user or a bypass of invitations | MCP clients cannot be pre-registered, and a registered client grants nothing by itself: a person still signs in and consents, and the audience's scope allowlist narrows the token | The registration gate is Bouncer code (`middleware/01-oauth-gate.ts`), so a plugin upgrade needs its rules re-read |
 | D55 | A `resource` indicator that differs from a configured audience only by a trailing slash names that audience; both forms mint the same `aud`. Every other identifier keeps exact matching and fails closed | WHATWG URL normalization makes `https://host` and `https://host/` one origin, and MCP clients send both (the TypeScript SDK's `URL.href` appends the slash) | None expected. Paparazzi keeps its audience as the origin without a slash |
 | D56 | During an authorization, a person in several organizations with none active picks one on a choice page before consent; the choice sets the session's active organization and continues the flow | A token acts for one organization, and without a choice it carries no role permissions | An authorization whose consent was already given skips the consent page, so a cleared active organization can persist into a repeat code (known edge, DECISIONS 2026-12-10) |
+| D57 | A public client's authorization request that names no `resource` is refused with `invalid_target`; its code exchange and refresh stay within the audiences it named. Confidential clients are unchanged | The consent page must show the audience the token will have. Open registration links a client to every audience | A client that sends no `resource` cannot sign in; MCP clients send it |
 
 ## 5. Architecture
 
@@ -331,7 +332,8 @@ auth-server (template):
 - `client_credentials` disabled until an admin assigns scopes.
 - Client registration for public native clients (D54): open behind `AUTH_OAUTH_DCR=public`
   and off by default. The middleware before Better Auth refuses anything but a public
-  native client; consent is always shown for a registered client.
+  native client; consent is always shown for a registered client. A public client must
+  name a `resource` at authorize (D57).
 - The organization choice during an authorization (D56), as a page the consent step sends
   people to, and outside sign-in offered on the login page mid-authorization, with the
   signed query carried through the provider round trip in a short-lived cookie.
