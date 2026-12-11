@@ -1,7 +1,11 @@
 import { defineHandler, type InferProps } from "void";
 import { getUser } from "void/auth";
 import { z } from "zod";
-import { canCreateOrganization, readAuthSettings } from "../server/auth-settings.ts";
+import {
+  canCreateOrganization,
+  oauthAudiences,
+  readAuthSettings,
+} from "../server/auth-settings.ts";
 import { APP_SCOPES, OIDC_SCOPES } from "../server/oauth-config.ts";
 import { withFormErrors } from "../server/page-helpers.ts";
 import { deleteClient, listClients } from "../server/services/oauth.ts";
@@ -18,7 +22,7 @@ export const loader = defineHandler(async (c) => {
   if (!canCreateOrganization(user.email, settings)) return c.redirect("/account");
   return {
     clients: await listClients(getAuth(c), c.req.raw.headers),
-    resources: [...settings.oauthResources],
+    resources: oauthAudiences(settings),
     userScopes: [...OIDC_SCOPES, ...APP_SCOPES],
     appScopes: APP_SCOPES,
     issuer: new URL(c.req.url).origin,

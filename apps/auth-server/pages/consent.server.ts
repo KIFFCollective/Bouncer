@@ -2,6 +2,7 @@ import { defineHandler, type InferProps } from "void";
 import { getUser } from "void/auth";
 import { z } from "zod";
 import { readForm } from "../server/page-helpers.ts";
+import { vocabulary } from "../server/permissions.ts";
 import { answerConsent, describeConsent, signedOAuthQuery } from "../server/services/oauth.ts";
 import { getAuth } from "../server/void-auth.ts";
 
@@ -15,7 +16,14 @@ export const loader = defineHandler(async (c) => {
   if (oauthQuery === null) return c.redirect("/account");
   if (getUser() === null) return c.redirect(`/login?${oauthQuery}`);
   const request = await describeConsent(getAuth(c), c.req.raw.headers, oauthQuery);
-  return { ...request, oauthQuery };
+  // Each app scope's one-line description, from the manifests (D49). OIDC scopes such as
+  // `openid` have no description and show as plain code.
+  const descriptions: Record<string, string> = {};
+  for (const scope of request.scopes) {
+    const description = vocabulary.descriptions[scope];
+    if (description !== undefined) descriptions[scope] = description;
+  }
+  return { ...request, oauthQuery, descriptions };
 });
 
 export const actions = {

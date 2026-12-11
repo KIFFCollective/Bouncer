@@ -1,17 +1,27 @@
 export type { CredentialKind, Permission, Principal, PrincipalKind } from "./principal.ts";
-export { isPermission, parsePermission } from "./permission.ts";
+export { isPermission, isPermissionPart, parsePermission } from "./permission.ts";
 export {
   can,
   fromStatements,
   intersectPermissions,
   isCatalogPermission,
-  permissionCatalog,
   permissionsForRoles,
-  type Resource,
-  rolePermissions,
   type Statements,
   toStatements,
 } from "./roles.ts";
+export {
+  BOUNCER_APP,
+  buildVocabulary,
+  type ManifestInput,
+  MANIFEST_ROLES,
+  type ManifestResource,
+  type ManifestRole,
+  ManifestError,
+  type PermissionManifest,
+  parseManifest,
+  RESERVED_RESOURCES,
+  type Vocabulary,
+} from "./manifests.ts";
 export { ErrorCode } from "./errors.ts";
 export type { MeterKind, UsageDecision, UsageEvent, UsageRefusalReason } from "./usage.ts";
 export {

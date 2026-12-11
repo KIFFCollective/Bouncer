@@ -3,6 +3,7 @@
 
 import { permissionsForRoles, type Principal } from "@kiffcollective/bouncer-core";
 import type { BouncerAuth } from "../void-auth.ts";
+import { vocabulary } from "../permissions.ts";
 
 export interface Membership {
   readonly organizationId: string;
@@ -32,7 +33,7 @@ export function parseRoles(role: string): string[] {
     .filter((r) => r !== "");
 }
 
-/** Builds a session principal. Permissions come from the role map in `core` (D3). */
+/** Builds a session principal. Permissions come from the deployment's vocabulary (D49). */
 export function sessionPrincipal(
   session: { readonly id: string; readonly activeOrganizationId?: string | null | undefined },
   user: { readonly id: string; readonly name: string },
@@ -49,7 +50,7 @@ export function sessionPrincipal(
     ownerUserId: null,
     orgId: membership?.organizationId ?? null,
     roles,
-    permissions: permissionsForRoles(roles),
+    permissions: permissionsForRoles(vocabulary, roles),
   };
 }
 

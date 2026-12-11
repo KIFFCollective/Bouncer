@@ -134,7 +134,7 @@ describe("access tokens", () => {
     expect((await kit.authenticate(bearer(await token()))).error).toBe(ErrorCode.AuthUnavailable);
   });
 
-  it("drops scopes outside the catalog and needs no origin check", async () => {
+  it("drops scopes that are not permissions and needs no origin check", async () => {
     const { kit } = setup();
     const result = await kit.authenticate(
       new Request(`${APP}/things`, {

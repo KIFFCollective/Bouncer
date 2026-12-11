@@ -434,3 +434,56 @@ section 4.
 - 2026-12-10: Version policy: caret ranges plus the lockfile; exact pins only for holds
   recorded here. save-exact removed. This replaces the 2026-11-13 "one exact version"
   rule. Better Auth and its plugins still resolve to one version; they are not pinned.
+- 2026-12-10: The operator approved the pluggable permissions research
+  (`docs/research/pluggable-permissions-and-release.md`, PR 18) as D49 to D53: manifests
+  as data with no per-product npm package; free resource names, checked for clashes;
+  manifests may grant to owner, admin and member; no deployer overrides yet; the loader
+  lands before Paparazzi's permissions and before the first release. PR 17 is reworked
+  under D53: `textures` stays out of `core` and arrives as
+  `apps/auth-server/permissions/paparazzi.json`; of PR 17 only the two `prepack` scripts
+  are kept, and its tarball guide (`docs/guides/install-packed-packages.md`) is dropped.
+  The research's release half (npm trusted publishing, staged first publish, release
+  workflow) is separate and still open; nothing is published by this change.
+- 2026-12-10: Manifests are JSON files in `apps/auth-server/permissions/`, statically
+  imported by `server/permissions.ts` so they are bundled at build time and the Worker
+  reads no file system. Node loads the same imports for `void db generate` through the
+  `with { type: "json" }` import attribute (checked locally with Node 26; CI runs
+  Node 24, which supports the attribute the same way). A copied file that is not listed in
+  the loader is inert, and the loader's test compares the folder with the list. Tradeoff,
+  simplicity over availability: a bad manifest stops the auth server (fail closed) rather
+  than being skipped; the loader test fails CI first, so a bad file should never deploy.
+- 2026-12-10: `demo` moved out of `core` into `demo.json`; `billing` and `usage` moved
+  from `core`'s code into the built-in `bouncer.json`. `core` keeps the format, the
+  schema and the merge only (D3 amended), so the merged role map is unchanged from main
+  plus PR 17's `textures` (the loader test pins it). The kit's token filter now checks the
+  `resource:action` format only (`isPermission`), not catalog membership, because each
+  deployment's vocabulary differs; the auth server still narrows user tokens through
+  `entitlements`, so nothing widens.
+- 2026-12-10: VERIFY, per-resource scope allowlists: `@better-auth/oauth-provider` supports
+  `allowedScopes` on seeded resources (object entries `{ identifier, allowedScopes }` in
+  the `resources` option); a token request's scopes are intersected with each requested
+  resource's list, and an empty intersection fails with `invalid_scope` (checked in the
+  installed plugin's source). `resourceSeedMode` defaults to `insertOnly`, so an existing
+  row (production's `https://demo.kiff.website`) keeps its null allowlist and unchanged
+  behavior until the row is re-created; new audiences get their allowlist at first seed.
+  `AUTH_OAUTH_RESOURCES` accepts `appid=origin` beside bare origins; the plain form keeps
+  working (TODO notes the production switch).
+- 2026-12-10: Fixes from the PR 20 security review of the permission manifests:
+  - Audience rows are seeded with the plugin's `resourceSeedMode: "merge"` instead of its
+    insertOnly default, so switching an existing `AUTH_OAUTH_RESOURCES` entry to
+    `appid=origin` applies on the next boot and later manifest changes reach seeded rows.
+    Merge updates only the fields an entry names (checked in the installed 1.7.29's
+    `buildSeedUpdate`): bare-origin entries are plain strings that name no field, and rows
+    changed elsewhere keep their edits; `appid=` entries name `allowedScopes` only. This
+    replaces the insertOnly note above.
+  - The same origin twice in different forms in `AUTH_OAUTH_RESOURCES` fails start up with
+    an `AuthSettingsError` instead of silently keeping the first entry, which could drop an
+    allowlist (fail closed). An exact duplicate entry still names one audience.
+  - A resource named like a JavaScript prototype key (`constructor` passes the slug check)
+    is a `ManifestError`, and `toStatements` groups with `Object.hasOwn`, so user input
+    reaching it through key creation (`constructor:read`) is a form error, not a 500.
+  - smoke-m4 pins the per-audience allowlist end to end: a mixed request loses the other
+    app's scope, and a request with nothing left after the allowlist is refused with
+    `invalid_scope`. A permissions test pins `RESERVED_RESOURCES` against Better Auth's
+    organization `defaultStatements`, so an upgrade that adds a statement cannot let a
+    manifest shadow it.

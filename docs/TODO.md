@@ -70,6 +70,12 @@ Open work. **[Agent]** items a coding agent can do. **[Operator]** items need th
       For an IndieAuth test identity, see `docs/guides/indieauth-testing.md`.
 - [ ] **[Operator]** Later: add an npm automation token for `@kiffcollective` to CI
       secrets before the first release (D12).
+- [ ] **[Operator]** When the next app joins the auth server (Paparazzi): set
+      `AUTH_OAUTH_RESOURCES` to the `appid=origin` form, for example
+      `demo=https://demo.kiff.website,paparazzi=https://paparazzi.kiff.website`, so each
+      audience carries its app's scopes as its allowlist (D49). Rows are seeded with the
+      plugin's merge mode, so the existing demo resource row picks up its allowlist on the
+      next deploy; nothing needs re-creating.
 
 - [ ] **[Operator]** Billing server (U1), when wanted: deploy it by
       `docs/guides/billing-server.md`.

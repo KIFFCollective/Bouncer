@@ -38,7 +38,8 @@ Goals:
   console.
 - Third parties can be given delegated access through OAuth when needed.
 - Adding app N takes under an hour and needs no auth design thinking.
-- Roles are assigned centrally. All apps share one permission vocabulary.
+- Roles are assigned centrally. All apps share one permission format and one role set;
+  each deployment loads the vocabularies of the apps it serves (D49).
 
 Non-goals for v1:
 
@@ -91,7 +92,7 @@ All decisions below were confirmed by the operator on 2026-11-07. Each has a lin
 | --- | -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | D1  | First-party apps share one session cookie on `.company.com`                                              | Simplest, fewest moving parts                                                                                         | Every subdomain can read the cookie. Untrusted or outsider-run tools must use another domain or OAuth. Revisit if any app hosts user content                           |
 | D2  | The auth server ships as a template app, not a published package                                         | Better Auth's OAuth provider is changing quickly, and a template lets users upgrade on their own schedule             | Revisit once two deployments share identical config                                                                                                                   |
-| D3  | Permission catalog and role map live in `core`                                                           | Better Auth builds roles from one statements object, so one definition avoids mismatches                              | Auth owns the vocabulary. Apps add object-level checks in their own code                                                                                              |
+| D3  | Permission catalog and role map live in `core`                                                           | Better Auth builds roles from one statements object, so one definition avoids mismatches                              | Auth owns the vocabulary. Apps add object-level checks in their own code. Amended 2026-12-10: the format and merge live in `core`; the vocabularies are manifests each deployment loads (D49) |
 | D4  | Apps ask auth to validate sessions and keys. They never read its database                                | Auth stays the single owner of identity data                                                                          | One network call per check unless cached                                                                                                                              |
 | D5  | v1 accepts JWT access tokens only, no opaque tokens                                                      | Verify locally against the JWKS                                                                                       | Claims are frozen until expiry, so keep lifetimes short                                                                                                               |
 | D6  | Apps are Void native apps. Login, consent and key pages are server-rendered Svelte 5 Void pages          | No React (author preference). Matches the standard stack. Void routes run on Hono, which answers the old Hono question | Svelte files are not type-checked under TypeScript 7 (TECH_STACK trap 9.4), so page logic lives in `.ts` files                                                         |
@@ -163,6 +164,20 @@ Planning only: nothing is built (section 19).
 | D47 | Product analytics, operational metrics and billing usage stay apart. Metrics events never carry `orgId`, principal ids or ledger keys. The billing server never reads analytics data. Product and ops events use separate datasets | Analytics is approximate and short-lived; the ledger must be exact and audited (D29, D30) | An app that needs both makes two calls |
 | D48 | Better Watch Later gets no telemetry | Its manifest declares no data collection, which is part of why people install it | None |
 
+### Permission manifest decisions
+
+From the operator's approval of `docs/research/pluggable-permissions-and-release.md`
+(PR 18), 2026-12-10. The release half of that research (npm publishing) is separate and
+still open; only the permissions decisions are confirmed.
+
+| ID  | Decision | Why | Cost or revisit when |
+| --- | -------- | --- | -------------------- |
+| D49 | Products declare permissions as data: a `bouncer.permissions.json` manifest kept in each product's repo, copied into the auth deployment's `permissions/` folder by a reviewed PR. No per-product npm package | Adding a product is a data change plus a redeploy: no `core` or `kit` release, no new dependency. A self-hoster loads only the products they run | Type safety in the auth server becomes strings checked by a validator at start up and by tests. A product change still needs an auth redeploy |
+| D50 | Resource names are free, not prefixed by the app id. Two manifests declaring the same resource, an app redeclaring Bouncer's own (`billing`, `usage`), or any declaring a Better Auth organization statement (`ac`, `organization`, `member`, `invitation`, `team`, `apiKey`) fail start up | Keeps scopes short (`textures:read`, not `paparazzi-textures:read`). A clash is a deployment error, never a silent override | Two products wanting `files` must pick distinct names |
+| D51 | Manifests may grant to `owner`, `admin` and `member` only, including owner and admin without a separate deployer sign-off | The deployer accepts a manifest by copying it; the copy is the acceptance | A careless copy grants broadly. Unknown role names are an error |
+| D52 | No deployer overrides of a product's suggested grants yet | Nothing needs them; overrides add a second file to keep consistent | Revisit when a deployment must narrow a product's grants without editing its file |
+| D53 | The manifest loader lands before Paparazzi's permissions and before the first release. PR 17's `textures` in `core` is dropped in favour of `paparazzi.json`; of PR 17 only the `prepack` scripts stay, and its tarball guide is dropped | `core` 0.1.0 should ship the format, not product names | Paparazzi's own repo switches its plan to "add `paparazzi.json` to Bouncer's auth config" |
+
 ## 5. Architecture
 
 ```
@@ -231,7 +246,7 @@ bouncer/
   apps/
     auth-server/         provider template, standard Void layout (TECH_STACK 4),
                          dev port 5180: void.config.ts vite.config.ts env.ts auth.ts
-                         db/ routes/ pages/ server/services/ test/ scripts/
+                         db/ routes/ pages/ permissions/ server/services/ test/ scripts/
     demo-app/            example app using the kit, standard Void layout, no db/,
                          dev port 5181
   docs/
@@ -256,8 +271,13 @@ Vocabulary:
 core:
 
 - Types: `Principal`, `CredentialKind`, error codes.
-- Permission catalog: resources mapped to allowed actions.
-- Role map: role name to permissions.
+- Permission manifest format: the `PermissionManifest` type with a strict `parseManifest`
+  (unknown fields, unknown roles, grants outside a manifest's own resources and reserved
+  names are errors) and `buildVocabulary`, which merges Bouncer's own manifest with the
+  accepted apps and rejects clashes. `manifest.schema.json` documents the file format.
+  The catalog helpers (`isCatalogPermission`, `permissionsForRoles`, `fromStatements`)
+  take the merged `Vocabulary`. `core` names no product: `billing` and `usage` live in the
+  auth server's built-in `bouncer.json`, not here.
 - Constants: header names, claim names (`roles`, `groups`, `entitlements` per RFC 9068).
 - No runtime dependencies.
 
@@ -278,8 +298,13 @@ auth-server (template):
 
 - A Void native app using the auth module (TECH_STACK 8.1): `auth.ts` with
   `defineAuth`, spreading `defaults` explicitly.
-- Better Auth plugins: JWT, OAuth provider, API key, organization (access control from
-  `core`). Plugin tables must appear in `void db generate` output.
+- Better Auth plugins: JWT, OAuth provider, API key, organization (access control built
+  from the loaded vocabulary). Plugin tables must appear in `void db generate` output.
+- A `permissions/` folder holding one JSON manifest per accepted product plus Bouncer's own
+  (`bouncer.json`); `server/permissions.ts` imports them (bundled at build time) and fails
+  closed on any problem. An `AUTH_OAUTH_RESOURCES` entry of the form `appid=origin` gives
+  that audience the app's scopes as its allowlist. The consent and keys pages show each
+  scope's description from the manifests.
 - Login, consent, and an account page to create, list and revoke API keys, as Svelte
   pages with server loaders and actions.
 - All business logic in `server/services/*`. Routes and pages are thin wrappers.
@@ -365,7 +390,12 @@ and revoked by the organization's owners and admins.
 - Machine token: scopes assigned by an admin.
 
 Scopes are written as `resource:action` (for example `files:read`), so mapping to
-permissions is trivial.
+permissions is trivial. Every `resource:action` in the deployment's merged vocabulary is a
+scope and a key permission. An audience named as `appid=origin` in `AUTH_OAUTH_RESOURCES`
+carries that app's scopes as its allowlist (Better Auth `allowedScopes`), so a token minted
+for one app cannot carry another app's permissions; a request narrowed to nothing fails
+with `invalid_scope`. The consent and keys pages show each scope's description, from the
+manifests.
 
 Staleness policy: sessions and keys are validated live. The kit may cache per isolate,
 default off. Access tokens are short-lived. Session cookie caching is disabled in auth
@@ -383,8 +413,10 @@ so a logged-out user cannot pass.
 - The OAuth provider never fetches its own URL (checked 2026-11-13), so `auth-server`
   needs no `global_fetch_strictly_public` (TECH_STACK trap 9.1).
 - Apps that accept access tokens are listed in `AUTH_OAUTH_RESOURCES`. Each is an OAuth
-  `resource` and the `aud` of its tokens, and must equal the app's kit `audience`.
-  Clients must name a resource; tokens without one are opaque and the kit refuses them.
+  `resource` and the `aud` of its tokens, and must equal the app's kit `audience`. An
+  entry may be `appid=origin` to give that audience the app's manifest scopes as its
+  allowlist (D49); bare origins keep no allowlist. Clients must name a resource; tokens
+  without one are opaque and the kit refuses them.
 - Routes that need the auth instance itself go through one wrapper around
   `c.get("__voidAuth")` (void#661).
 - Domains (D15): M0 runs on `workers.dev`. From M1, both apps run on subdomains of the
@@ -638,9 +670,10 @@ choices. Choosing one is an open operator decision, taken before milestone U3.
 ### Interfaces (shapes, not final)
 
 - `core`: types and constants only (`MeterKind`, `UsageDecision`, error codes
-  `quota_exceeded` and `insufficient_credits`, D36). New catalog permissions
-  `billing:read` and `billing:manage` for organization owners and admins, and a machine
-  scope `usage:write` the operator assigns to each app's client (D3).
+  `quota_exceeded` and `insufficient_credits`, D36). The permissions `billing:read` and
+  `billing:manage` for organization owners and admins, and the machine scope `usage:write`
+  the operator assigns to each app's client, are in the auth server's built-in
+  `bouncer.json` (D49).
 - Billing server HTTP: `GET /v1/subjects/:orgId/allowances`, `POST /v1/check`,
   `POST /v1/reservations` with `/commit` and `/release`, `POST /v1/events` (batch,
   `{ inserted, duplicates, rejected: [{ id, error }] }`), `PUT /v1/gauges/:orgId/:meter` (absolute level),

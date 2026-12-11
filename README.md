@@ -13,7 +13,7 @@ Status: pre-release. Nothing is published yet.
 
 | Package                        | What it is                                       |
 | ------------------------------ | ------------------------------------------------ |
-| `@kiffcollective/bouncer-core` | Types, permission catalog, role map, claim names |
+| `@kiffcollective/bouncer-core` | Types, permission manifest format and merge, claim names |
 | `@kiffcollective/bouncer-kit`  | `verify()`, `can()`, Hono middleware             |
 | `apps/auth-server`             | Template auth server (Void + Better Auth + D1)   |
 | `apps/demo-app`                | Example app using the kit                        |

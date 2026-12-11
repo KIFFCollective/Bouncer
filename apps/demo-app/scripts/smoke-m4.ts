@@ -4,8 +4,10 @@
 //   pnpm --filter demo-app dev                          (terminal 2)
 //   node apps/demo-app/scripts/smoke-m4.ts              (terminal 3)
 //
-// The auth server needs AUTH_OAUTH_RESOURCES with demo-app's origin and OTHER_AUDIENCE
-// (default http://localhost:5182), for the wrong-audience check.
+// The auth server needs AUTH_OAUTH_RESOURCES naming demo-app's origin with the demo app
+// id, so the audience carries demo's scopes as its allowlist (default
+// demo=http://localhost:5181), plus OTHER_AUDIENCE (default http://localhost:5182) for
+// the wrong-audience check. The allowlist checks below need the demo= form.
 //
 // Settings (environment variables), as in smoke-m2.ts:
 //   AUTH_URL, APP_URL, BOOTSTRAP_EMAIL, BOOTSTRAP_PASSWORD, SETUP_TOKEN, OTHER_AUDIENCE
@@ -165,6 +167,14 @@ function pkce(): { verifier: string; challenge: string } {
   return { verifier, challenge: createHash("sha256").update(verifier).digest("base64url") };
 }
 
+/** The scope claim of a JWT, read without verifying: the demo-app call does that. */
+function jwtScopes(token: string): string[] {
+  const claims = JSON.parse(
+    Buffer.from(token.split(".")[1] ?? "", "base64url").toString("utf8"),
+  ) as { scope?: unknown };
+  return typeof claims.scope === "string" ? claims.scope.split(" ") : [];
+}
+
 function authorizePath(clientId: string, challenge: string, resource: string): string {
   const params = new URLSearchParams({
     response_type: "code",
@@ -226,7 +236,9 @@ async function main(): Promise<void> {
       name: `smoke-web-${runId}`,
       redirectUris: [redirectUri],
       resources: [appOrigin, otherAudience],
-      scopes: ["openid", "demo:read", "demo:write"],
+      // billing:read is another app's scope, so the allowlist checks below can ask
+      // for it: the demo audience must drop it (D49).
+      scopes: ["openid", "demo:read", "demo:write", "billing:read"],
       firstParty: false,
     },
   });
@@ -387,6 +399,77 @@ async function main(): Promise<void> {
     );
   }
 
+  // 7. The demo audience's allowlist narrows requested scopes to demo's own manifest
+  //    (D49): a mixed request loses another app's scope, and a request with nothing
+  //    left after the allowlist is refused with invalid_scope.
+  const mixed = pkce();
+  response = await person.request(
+    "GET",
+    authorizePath(webClient.clientId, mixed.challenge, appOrigin).replace(
+      "scope=openid+demo%3Aread+demo%3Awrite",
+      "scope=openid+demo%3Aread+billing%3Aread",
+    ),
+  );
+  let mixedTarget = await authorizeTarget(response);
+  if (mixedTarget?.pathname === "/consent") {
+    const page = await pageData(
+      await person.request("GET", mixedTarget.pathname + mixedTarget.search),
+    );
+    response = await person.request("POST", "/consent?answer", {
+      form: {
+        oauthQuery: (page.props as { oauthQuery?: string } | undefined)?.oauthQuery ?? "",
+        decision: "accept",
+      },
+    });
+    mixedTarget = location(response);
+  }
+  const mixedCode = mixedTarget?.searchParams.get("code") ?? null;
+  if (mixedCode === null) {
+    check(
+      false,
+      "a mixed-scope request for the demo audience reaches a code",
+      mixedTarget?.href ?? "",
+    );
+  } else {
+    token = await tokenRequest(webClient.clientId, webClient.clientSecret, {
+      grant_type: "authorization_code",
+      code: mixedCode,
+      redirect_uri: redirectUri,
+      code_verifier: mixed.verifier,
+      resource: appOrigin,
+    });
+    const mixedToken = typeof token.body.access_token === "string" ? token.body.access_token : "";
+    const scopes = jwtScopes(mixedToken);
+    check(
+      token.status === 200 &&
+        scopes.includes("demo:read") === true &&
+        scopes.includes("billing:read") === false,
+      "the demo audience drops another app's scope from the token",
+      `got ${token.status} scopes ${scopes.join(" ")}`,
+    );
+    result = await callApp(mixedToken);
+    check(
+      result.status === 200 && result.principal?.permissions.join() === "demo:read",
+      "demo-app sees only the narrowed scopes",
+      `got ${result.status} ${JSON.stringify(result.principal)}`,
+    );
+  }
+  const outside = pkce();
+  response = await person.request(
+    "GET",
+    authorizePath(webClient.clientId, outside.challenge, appOrigin).replace(
+      "scope=openid+demo%3Aread+demo%3Awrite",
+      "scope=billing%3Aread",
+    ),
+  );
+  const refusedTarget = await authorizeTarget(response);
+  check(
+    refusedTarget?.origin === new URL(redirectUri).origin &&
+      refusedTarget.searchParams.get("error") === "invalid_scope",
+    "a request entirely outside the demo allowlist is refused with invalid_scope",
+    refusedTarget?.href ?? "",
+  );
+
   // A first-party client skips the consent screen.
   const firstParty = await admin.request("POST", "/api/clients", {
     json: {
@@ -446,7 +529,7 @@ async function main(): Promise<void> {
     location(response)?.href ?? denyTarget?.href ?? "",
   );
 
-  // 7. A machine client gets only its admin-assigned scopes, as itself.
+  // 8. A machine client gets only its admin-assigned scopes, as itself.
   token = await tokenRequest(machineClient.clientId, machineClient.clientSecret, {
     grant_type: "client_credentials",
     resource: appOrigin,
@@ -477,7 +560,7 @@ async function main(): Promise<void> {
   });
   check(token.status >= 400, "a web client cannot use client credentials", `got ${token.status}`);
 
-  // 8. Tokens without a resource are opaque, which the kit refuses (D5).
+  // 9. Tokens without a resource are opaque, which the kit refuses (D5).
   token = await tokenRequest(machineClient.clientId, machineClient.clientSecret, {
     grant_type: "client_credentials",
   });

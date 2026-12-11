@@ -356,6 +356,11 @@ repo's `docs/SPEC.md`.
 - Install `@kiffcollective/bouncer-kit` and `@kiffcollective/bouncer-core` (MIT).
   Create one kit instance in a small `server/` helper with the auth server URL, issuer
   and this app's audience.
+- The app declares its own permissions as a Bouncer manifest
+  (`bouncer.permissions.json`; the format is the Bouncer repo's SPEC and
+  `manifest.schema.json`). It asks the auth deployer to accept them: a reviewed PR copies
+  the file into the auth server's `permissions/` folder. The app has no permissions of its
+  own in code.
 - Pages: call `verify(request)` in loaders and actions. Routes: use
   `requirePermission(resource, action)`.
 - CSRF for cookie-authenticated writes is handled inside `verify()` by an Origin check.
