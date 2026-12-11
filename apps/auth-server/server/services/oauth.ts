@@ -4,13 +4,18 @@
 
 import type { BouncerAuth } from "../void-auth.ts";
 import { APP_SCOPES, OIDC_SCOPES } from "../oauth-config.ts";
+import type { OAuthResourceSetting } from "../auth-settings.ts";
+import { canonicalResource } from "../oauth-gate.ts";
+import { manifestFor } from "../permissions.ts";
 import { AccountError, type AuthHeaders } from "./accounts.ts";
+import { OUTSIDE_ERROR_PARAM } from "./outside-identity.ts";
+import { verifyOAuthQueryParams } from "@better-auth/oauth-provider";
 import { isAPIError } from "better-auth/api";
 
 /**
  * Query parameter the login page adds after a failed sign-in during an authorization.
- * It is removed before the signed query goes back to Better Auth, whose signature covers
- * every other parameter.
+ * It is removed (as is the outside sign-in's own error flag) before the signed query goes
+ * back to Better Auth, whose signature covers every other parameter.
  */
 export const LOGIN_ERROR_PARAM = "bouncer_error";
 
@@ -19,7 +24,24 @@ export function signedOAuthQuery(url: string): string | null {
   const params = new URL(url).searchParams;
   if (!params.has("sig")) return null;
   params.delete(LOGIN_ERROR_PARAM);
+  params.delete(OUTSIDE_ERROR_PARAM);
   return params.toString();
+}
+
+/** Whether the provider really signed this query and it has not expired. */
+async function isVerifiedOAuthQuery(auth: BouncerAuth, oauthQuery: string): Promise<boolean> {
+  const { secret } = await auth.$context;
+  return typeof secret === "string" && verifyOAuthQueryParams(oauthQuery, secret);
+}
+
+/**
+ * The signed query on a page URL, only if its signature and expiry check out. Anyone can
+ * write a link with a `sig` parameter, so pages read the query through this before they
+ * show or act on anything it names.
+ */
+export async function verifiedOAuthQuery(auth: BouncerAuth, url: string): Promise<string | null> {
+  const query = signedOAuthQuery(url);
+  return query !== null && (await isVerifiedOAuthQuery(auth, query)) ? query : null;
 }
 
 /**
@@ -104,22 +126,50 @@ export async function signInForAuthorization(
   }
 }
 
+/** An app a token can be issued for: its manifest name, if it has one, and its audience. */
+export interface TokenAudience {
+  readonly name: string | null;
+  readonly resource: string;
+}
+
 export interface ConsentRequest {
+  /** The apps the token is for. */
+  readonly audiences: readonly TokenAudience[];
+  /**
+   * The request named no app, so the client may name any of `audiences` when it exchanges
+   * the code (the plugin only holds it to resources the authorization request listed).
+   */
+  readonly anyAudience: boolean;
   readonly clientName: string;
   readonly scopes: readonly string[];
   readonly redirectUri: string | null;
 }
 
-/** What the consent page shows: which client asks for which scopes. */
+/**
+ * What the consent page shows: which client asks for which scopes, for which app.
+ * `oauthQuery` must come from `verifiedOAuthQuery`.
+ */
 export async function describeConsent(
   auth: BouncerAuth,
   headers: Headers,
   oauthQuery: string,
+  configured: readonly OAuthResourceSetting[],
 ): Promise<ConsentRequest> {
   const params = new URLSearchParams(oauthQuery);
   const clientId = params.get("client_id") ?? "";
   const client = await auth.api.getOAuthClientPublic({ query: { client_id: clientId }, headers });
+  const origins = configured.map(({ origin }) => origin);
+  const requested = params.getAll("resource").filter((value) => value !== "");
+  const resources =
+    requested.length === 0
+      ? origins
+      : [...new Set(requested.map((value) => canonicalResource(value, origins)))];
   return {
+    audiences: resources.map((resource) => {
+      const app = configured.find(({ origin }) => origin === resource)?.app ?? null;
+      return { name: app === null ? null : (manifestFor(app)?.name ?? null), resource };
+    }),
+    anyAudience: requested.length === 0,
     clientName: client?.client_name ?? clientId,
     scopes: (params.get("scope") ?? "").split(" ").filter((s) => s !== ""),
     redirectUri: params.get("redirect_uri"),
@@ -167,7 +217,8 @@ export async function listOrganizations(
 }
 
 /**
- * Sets the active organization and continues the authorization with `/oauth2/continue`
+ * Checks the signed query first, so a forged or expired one changes nothing. Then
+ * sets the active organization and continues the authorization with `/oauth2/continue`
  * (`postLogin: true`), whose signed query the plugin re-checks. Returns where the browser
  * goes next: back to the consent page, or straight to the client with a code.
  */
@@ -177,6 +228,9 @@ export async function chooseOrganization(
   oauthQuery: string,
   organizationId: string,
 ): Promise<string> {
+  if (!(await isVerifiedOAuthQuery(auth, oauthQuery))) {
+    throw new Error("oauth: the signed query is invalid or expired");
+  }
   await auth.api.setActiveOrganization({ body: { organizationId }, headers: request.headers });
   const body = { postLogin: true, oauth_query: oauthQuery };
   const result: unknown = await auth.api.oauth2Continue({ body, ...jsonRequest(request, body) });

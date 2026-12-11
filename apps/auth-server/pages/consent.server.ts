@@ -1,10 +1,11 @@
 import { defineHandler, type InferProps } from "void";
 import { getSession, getUser } from "void/auth";
 import { z } from "zod";
+import { readAuthSettings } from "../server/auth-settings.ts";
 import { readForm } from "../server/page-helpers.ts";
 import { vocabulary } from "../server/permissions.ts";
 import { listMemberships } from "../server/services/principal.ts";
-import { answerConsent, describeConsent, signedOAuthQuery } from "../server/services/oauth.ts";
+import { answerConsent, describeConsent, verifiedOAuthQuery } from "../server/services/oauth.ts";
 import { getAuth } from "../server/void-auth.ts";
 
 export type Props = Exclude<InferProps<typeof loader>, Response>;
@@ -13,7 +14,8 @@ export type Props = Exclude<InferProps<typeof loader>, Response>;
 // they have not yet granted. The answer posts natively, so the browser follows the
 // redirect back to the client.
 export const loader = defineHandler(async (c) => {
-  const oauthQuery = signedOAuthQuery(c.req.url);
+  // Nothing from the query is shown until its signature checks out.
+  const oauthQuery = await verifiedOAuthQuery(getAuth(c), c.req.url);
   if (oauthQuery === null) return c.redirect("/account");
   const user = getUser();
   if (user === null) return c.redirect(`/login?${oauthQuery}`);
@@ -28,7 +30,12 @@ export const loader = defineHandler(async (c) => {
     if (memberships.length > 1) return c.redirect(`/choose-organization?${oauthQuery}`);
   }
 
-  const request = await describeConsent(getAuth(c), c.req.raw.headers, oauthQuery);
+  const request = await describeConsent(
+    getAuth(c),
+    c.req.raw.headers,
+    oauthQuery,
+    readAuthSettings(c.env as Record<string, unknown>).oauthResources,
+  );
   // Each app scope's one-line description, from the manifests (D49). OIDC scopes such as
   // `openid` have no description and show as plain code.
   const descriptions: Record<string, string> = {};

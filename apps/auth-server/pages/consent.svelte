@@ -1,12 +1,29 @@
 <script lang="ts">
   import type { Props } from "./consent.server";
 
-  let { clientName, redirectUri, scopes, descriptions, oauthQuery }: Props = $props();
+  let { audiences, anyAudience, clientName, redirectUri, scopes, descriptions, oauthQuery }: Props =
+    $props();
 </script>
 
 <main>
   <h1>Allow access?</h1>
-  <p><strong>{clientName}</strong> is asking to act for you with these permissions:</p>
+  <p><strong>{clientName}</strong> is asking to act for you.</p>
+  <p>
+    {#if anyAudience}
+      It did not say which app this is for, so it may use the access with any of these:
+    {:else}
+      The access is for:
+    {/if}
+  </p>
+  <ul>
+    {#each audiences as audience (audience.resource)}
+      <li>
+        {#if audience.name}<strong>{audience.name}</strong>{/if}
+        <code>{audience.resource}</code>
+      </li>
+    {/each}
+  </ul>
+  <p>Permissions:</p>
   <ul>
     {#each scopes as scope (scope)}
       <li>

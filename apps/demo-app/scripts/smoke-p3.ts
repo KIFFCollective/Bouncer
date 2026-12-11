@@ -358,7 +358,23 @@ async function completeAuthorization(
       continue;
     }
     consentShown = true;
-    const consentProps = data.props as { clientName?: string } | undefined;
+    const consentProps = data.props as
+      | { clientName?: string; anyAudience?: boolean; audiences?: Array<{ resource: string }> }
+      | undefined;
+    check(
+      consentProps?.anyAudience === false &&
+        consentProps.audiences?.length === 1 &&
+        consentProps.audiences[0]?.resource === appOrigin,
+      "the consent screen names the app the token is for",
+      JSON.stringify(consentProps?.audiences),
+    );
+    // A query the provider did not sign shows nothing and switches nothing.
+    const forged = new URLSearchParams(props.oauthQuery);
+    forged.set("redirect_uri", "http://127.0.0.1:1/forged");
+    for (const path of ["/consent", "/choose-organization"]) {
+      const refused = await browser.request("GET", `${path}?${forged.toString()}`);
+      check(refused.status === 302, `${path} refuses a tampered query`, `got ${refused.status}`);
+    }
     check(
       consentProps?.clientName === clientName,
       "the consent screen names the client",

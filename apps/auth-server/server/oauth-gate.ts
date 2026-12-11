@@ -14,8 +14,9 @@
 //    but its own `resourceUrlFromServerUrl` and any provider implementing
 //    `validateResourceURL` hand back a parsed `URL`, whose `href` appends `/` (SDK issue
 //    #1968 names this exact failure). So both forms name one audience here, normalized
-//    before the plugin sees them. Only a configured audience with a trailing slash is
-//    rewritten; every other identifier keeps its exact bytes and fails closed.
+//    before the plugin sees them. Only a value that is a configured audience plus a
+//    trailing slash is rewritten; every other identifier keeps its exact bytes, so an
+//    unconfigured one fails closed.
 //
 // 2. Open registration (RFC 7591) is public native clients only. Without this the
 //    plugin would also create confidential clients (it hands out a `client_secret` for
@@ -40,7 +41,7 @@ export function isFormContentType(header: string | null): boolean {
   return header?.split(";")[0]?.trim().toLowerCase() === "application/x-www-form-urlencoded";
 }
 
-/** Rewrites `resource` entries in place-free URLSearchParams, or null when none changed. */
+/** Rewrites `resource` entries in a URLSearchParams copy, or null when none changed. */
 function rewriteResourceParams(
   params: URLSearchParams,
   audiences: readonly string[],

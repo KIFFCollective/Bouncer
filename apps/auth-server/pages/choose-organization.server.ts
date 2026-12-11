@@ -5,7 +5,7 @@ import { readForm } from "../server/page-helpers.ts";
 import {
   chooseOrganization,
   listOrganizations,
-  signedOAuthQuery,
+  verifiedOAuthQuery,
 } from "../server/services/oauth.ts";
 import { getAuth } from "../server/void-auth.ts";
 
@@ -18,7 +18,7 @@ export type Props = Exclude<InferProps<typeof loader>, Response>;
 // session principal use — and continues the authorization with the plugin's
 // `/oauth2/continue` endpoint, so the person lands back on the consent page.
 export const loader = defineHandler(async (c) => {
-  const oauthQuery = signedOAuthQuery(c.req.url);
+  const oauthQuery = await verifiedOAuthQuery(getAuth(c), c.req.url);
   if (oauthQuery === null) return c.redirect("/account");
   if (getUser() === null) return c.redirect(`/login?${oauthQuery}`);
   const organizations = await listOrganizations(getAuth(c), c.req.raw.headers);

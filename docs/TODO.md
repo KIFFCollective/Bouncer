@@ -166,6 +166,18 @@ VERIFY items. Each one gets a `docs/DECISIONS.md` line when checked.
 - [ ] **[Operator]** Upstream candidate: the atproto plugin (`server/atproto-plugin.ts`)
       for the Better Auth ecosystem (PR better-auth/better-auth#9565 is Node-only). The
       operator files anything upstream by hand.
+- [ ] **[Agent]** Open registration refusals from `middleware/01-oauth-gate.ts` answer
+      before the plugin's rate limit, so they are not counted (PR 22 review, low). They
+      write nothing. A Cloudflare rate limit rule on `/api/auth/oauth2/register` would
+      cover them.
+- [ ] **[Agent]** An `offline_access` refresh after the session is deleted (sign-out,
+      expiry) finds no active organization, so a person in several organizations gets a
+      token with no role claims (PR 22 review, low). A fix has to store the chosen
+      organization with the refresh token.
+- [ ] **[Agent]** An authorization request with no `resource` lets the client name any of
+      its audiences at the code exchange (the plugin only holds it to listed ones). The
+      consent page says so and lists them; refusing the later `resource` would be stricter.
+      An audience's scope allowlist still narrows the token; a bare-origin audience has none.
 - [ ] **[Agent]** On each session: check npm for a newer stable `better-auth` and raise
       it with its plugins (D8).
 - [ ] **[Agent]** File the two Void issues in `docs/ISSUES.md` upstream, with the
