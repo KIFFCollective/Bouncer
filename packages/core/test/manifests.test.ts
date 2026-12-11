@@ -213,6 +213,21 @@ describe("parseManifest", () => {
     ).toThrow(/does not declare/);
   });
 
+  it("rejects a resource named like a JavaScript prototype key", () => {
+    // "constructor" passes the slug check and would later crash the statements shape
+    // (`toStatements` finds `Object.prototype.constructor`); the validator names the
+    // file instead of failing at load.
+    expect(() =>
+      parseManifest(
+        {
+          ...demoValue,
+          resources: { ...demoValue.resources, constructor: demoValue.resources.demo },
+        },
+        "test.json",
+      ),
+    ).toThrow(/resource name "constructor" is a JavaScript prototype key/);
+  });
+
   it("keeps MANIFEST_ROLES to Bouncer's organization roles", () => {
     expect(MANIFEST_ROLES).toEqual(["owner", "admin", "member"]);
   });

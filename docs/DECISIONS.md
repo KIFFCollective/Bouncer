@@ -468,3 +468,22 @@ section 4.
   behavior until the row is re-created; new audiences get their allowlist at first seed.
   `AUTH_OAUTH_RESOURCES` accepts `appid=origin` beside bare origins; the plain form keeps
   working (TODO notes the production switch).
+- 2026-12-10: Fixes from the PR 20 security review of the permission manifests:
+  - Audience rows are seeded with the plugin's `resourceSeedMode: "merge"` instead of its
+    insertOnly default, so switching an existing `AUTH_OAUTH_RESOURCES` entry to
+    `appid=origin` applies on the next boot and later manifest changes reach seeded rows.
+    Merge updates only the fields an entry names (checked in the installed 1.7.29's
+    `buildSeedUpdate`): bare-origin entries are plain strings that name no field, and rows
+    changed elsewhere keep their edits; `appid=` entries name `allowedScopes` only. This
+    replaces the insertOnly note above.
+  - The same origin twice in different forms in `AUTH_OAUTH_RESOURCES` fails start up with
+    an `AuthSettingsError` instead of silently keeping the first entry, which could drop an
+    allowlist (fail closed). An exact duplicate entry still names one audience.
+  - A resource named like a JavaScript prototype key (`constructor` passes the slug check)
+    is a `ManifestError`, and `toStatements` groups with `Object.hasOwn`, so user input
+    reaching it through key creation (`constructor:read`) is a form error, not a 500.
+  - smoke-m4 pins the per-audience allowlist end to end: a mixed request loses the other
+    app's scope, and a request with nothing left after the allowlist is refused with
+    `invalid_scope`. A permissions test pins `RESERVED_RESOURCES` against Better Auth's
+    organization `defaultStatements`, so an upgrade that adds a statement cannot let a
+    manifest shadow it.

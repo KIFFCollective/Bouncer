@@ -123,6 +123,12 @@ function readResources(value: unknown, source: string): Readonly<Record<string, 
     if (!isPermissionPart(resource)) {
       throw new ManifestError(source, `resource name "${resource}" must be a lowercase slug`);
     }
+    // A prototype key ("constructor" passes the slug check) would collide with the
+    // prototype in every `Record<string, ...>` the resource name becomes a key of, so
+    // it is rejected here rather than crashing or misbehaving later.
+    if (Object.hasOwn(Object.prototype, resource)) {
+      throw new ManifestError(source, `resource name "${resource}" is a JavaScript prototype key`);
+    }
     if (typeof declaration !== "object" || declaration === null || Array.isArray(declaration)) {
       throw new ManifestError(source, `resource "${resource}" must be an object`);
     }

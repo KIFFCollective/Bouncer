@@ -51,7 +51,12 @@ export function toStatements(permissions: readonly Permission[]): Statements {
     const separator = permission.indexOf(":");
     const resource = permission.slice(0, separator);
     const action = permission.slice(separator + 1);
-    (result[resource] ??= []).push(action);
+    // `Object.hasOwn`, not `??=`: a resource named like a prototype key ("constructor"
+    // passes the permission pattern) must not find `Object.prototype.constructor` here
+    // and crash on `.push`. This also takes user input (`createKey`), so a crash would
+    // be a 500, not a form error.
+    if (!Object.hasOwn(result, resource)) result[resource] = [];
+    result[resource]!.push(action);
   }
   return result;
 }

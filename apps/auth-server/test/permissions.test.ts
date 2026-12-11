@@ -1,8 +1,13 @@
 import { readdir } from "node:fs/promises";
 import { describe, expect, it } from "vite-plus/test";
-import { ManifestError, permissionsForRoles } from "@kiffcollective/bouncer-core";
+import { defaultStatements } from "better-auth/plugins/organization/access";
+import {
+  ManifestError,
+  permissionsForRoles,
+  RESERVED_RESOURCES,
+} from "@kiffcollective/bouncer-core";
 import { AuthSettingsError, readAuthSettings } from "../server/auth-settings.ts";
-import { OIDC_SCOPES, oauthResourceInputs } from "../server/oauth-config.ts";
+import { OIDC_SCOPES, oauthProviderOptions, oauthResourceInputs } from "../server/oauth-config.ts";
 import {
   type ManifestEntry,
   loadVocabulary,
@@ -167,5 +172,34 @@ describe("oauthResourceInputs", () => {
     const settings = readAuthSettings({ AUTH_OAUTH_RESOURCES: "nope=https://demo.example.com" });
     expect(() => oauthResourceInputs(settings)).toThrow(AuthSettingsError);
     expect(() => oauthResourceInputs(settings)).toThrow(/no manifest in permissions\/ declares it/);
+  });
+});
+
+describe("oauthProviderOptions", () => {
+  it("re-seeds audience rows with merge, so switching an entry to appid= applies", () => {
+    // insertOnly (the plugin's default) left an existing row's null allowlist in place,
+    // so a deployment that switched an audience to appid= narrowed nothing. Merge
+    // updates only the fields an entry names (checked in the installed 1.7.29's
+    // buildSeedUpdate): bare-origin entries stay plain strings, so their rows and any
+    // admin edits keep untouched; appid= entries keep allowedScopes in step with the
+    // manifests.
+    const settings = readAuthSettings({
+      AUTH_OAUTH_RESOURCES: "demo=https://demo.example.com,http://localhost:5182",
+    });
+    const options = oauthProviderOptions(settings);
+    expect(options.resourceSeedMode).toBe("merge");
+    expect(options.resources).toEqual(oauthResourceInputs(settings));
+    expect(options.resources).toContain("http://localhost:5182");
+  });
+});
+
+describe("RESERVED_RESOURCES", () => {
+  it("covers every statement Better Auth's organization plugin declares", () => {
+    // RESERVED_RESOURCES is hard-coded, and access-control.ts spreads the vocabulary's
+    // catalog last: a Better Auth upgrade that adds a statement must add it here too, or
+    // a manifest could shadow it.
+    for (const statement of Object.keys(defaultStatements)) {
+      expect(RESERVED_RESOURCES).toContain(statement);
+    }
   });
 });

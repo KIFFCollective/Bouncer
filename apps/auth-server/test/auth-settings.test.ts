@@ -102,6 +102,27 @@ describe("readAuthSettings", () => {
   it("rejects an unknown sign-up mode", () => {
     expect(() => readAuthSettings({ AUTH_SIGNUP_MODE: "closed" })).toThrow(AuthSettingsError);
   });
+
+  it("rejects the same origin twice in different forms (fail closed)", () => {
+    // A plain entry before an appid= one silently kept the plain entry, dropping the
+    // allowlist the appid= entry was there to give.
+    for (const value of [
+      "https://demo.example.com,demo=https://demo.example.com",
+      "demo=https://demo.example.com,https://demo.example.com",
+      "demo=https://demo.example.com,paparazzi=https://demo.example.com",
+    ]) {
+      expect(() => readAuthSettings({ AUTH_OAUTH_RESOURCES: value })).toThrow(AuthSettingsError);
+      expect(() => readAuthSettings({ AUTH_OAUTH_RESOURCES: value })).toThrow(
+        /names https:\/\/demo\.example\.com twice/,
+      );
+    }
+    // The same entry twice names one audience, so it stays allowed.
+    expect(
+      readAuthSettings({
+        AUTH_OAUTH_RESOURCES: "demo=https://demo.example.com,demo=https://demo.example.com",
+      }).oauthResources,
+    ).toEqual([{ app: "demo", origin: "https://demo.example.com" }]);
+  });
 });
 
 describe("decideSignUp", () => {

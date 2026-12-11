@@ -99,8 +99,21 @@ function readOAuthResources(value: unknown): OAuthResourceSetting[] {
         `AUTH_OAUTH_RESOURCES entries must be https origins with no path, got "${origin}"`,
       );
     }
-    // The same origin twice would make the audience ambiguous, so the first entry wins.
-    if (!result.some((existing) => existing.origin === origin)) result.push({ app, origin });
+    // The same origin must appear in only one form. A plain entry before an `appid=`
+    // one would silently win and drop the allowlist, so a mismatch fails closed;
+    // an exact duplicate is harmless and names one audience.
+    const existing = result.find((entry) => entry.origin === origin);
+    if (existing !== undefined) {
+      if (existing.app !== app) {
+        const first = existing.app === null ? "a plain origin" : `appid="${existing.app}"`;
+        const second = app === null ? "a plain origin" : `appid="${app}"`;
+        throw new AuthSettingsError(
+          `AUTH_OAUTH_RESOURCES names ${origin} twice, once ${first} and once ${second}`,
+        );
+      }
+      continue;
+    }
+    result.push({ app, origin });
   }
   return result;
 }

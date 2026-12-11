@@ -73,9 +73,9 @@ Open work. **[Agent]** items a coding agent can do. **[Operator]** items need th
 - [ ] **[Operator]** When the next app joins the auth server (Paparazzi): set
       `AUTH_OAUTH_RESOURCES` to the `appid=origin` form, for example
       `demo=https://demo.kiff.website,paparazzi=https://paparazzi.kiff.website`, so each
-      audience carries its app's scopes as its allowlist (D49). Audiences seeded before
-      the change keep no allowlist (the plugin's seed mode is insertOnly); re-create or
-      edit the existing demo resource row if its scopes should be narrowed too.
+      audience carries its app's scopes as its allowlist (D49). Rows are seeded with the
+      plugin's merge mode, so the existing demo resource row picks up its allowlist on the
+      next deploy; nothing needs re-creating.
 
 - [ ] **[Operator]** Billing server (U1), when wanted: deploy it by
       `docs/guides/billing-server.md`.

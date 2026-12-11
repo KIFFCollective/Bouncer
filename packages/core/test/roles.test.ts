@@ -156,6 +156,17 @@ describe("statements", () => {
   it("drops a permission a removed manifest used to declare (fail closed)", () => {
     expect(fromStatements(vocabulary, { textures: ["read"] })).toEqual([]);
   });
+
+  it("groups a prototype-key resource as its own key, not the prototype's", () => {
+    // "constructor:read" is well-formed, so user input can reach `toStatements`
+    // (createKey). The old `??=` form found `Object.prototype.constructor` and
+    // crashed on `.push`; an own key must be created instead.
+    expect(toStatements(["constructor:read", "constructor:write", "demo:read"])).toEqual({
+      constructor: ["read", "write"],
+      demo: ["read"],
+    });
+    expect(fromStatements(vocabulary, { constructor: ["read"] })).toEqual([]);
+  });
 });
 
 describe("intersectPermissions", () => {
