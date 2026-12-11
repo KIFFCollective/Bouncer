@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Props } from "./consent.server";
 
-  let { clientName, scopes, oauthQuery }: Props = $props();
+  let { clientName, scopes, descriptions, oauthQuery }: Props = $props();
 </script>
 
 <main>
@@ -9,7 +9,10 @@
   <p><strong>{clientName}</strong> is asking to act for you with these permissions:</p>
   <ul>
     {#each scopes as scope (scope)}
-      <li><code>{scope}</code></li>
+      <li>
+        <code>{scope}</code>
+        {#if descriptions[scope]}<small>{descriptions[scope]}</small>{/if}
+      </li>
     {/each}
   </ul>
   <p>It never gets more than your own role allows.</p>

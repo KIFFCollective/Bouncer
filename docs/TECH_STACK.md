@@ -23,9 +23,9 @@ Last checked: 2026-11-05, against the versions listed in section 3. Modules 8.5 
 
 1. Simple and readable beats clever and fast. Pick the version a newcomer understands.
 2. Lego blocks: prefer what Void and Cloudflare already provide over custom code.
-3. Boring dependencies. Ask before adding any. Commit the lockfile, which fixes the
-   exact versions; `package.json` may use ranges, because these libraries move quickly.
-   Keep Better Auth and its plugins on one exact version (8.1).
+3. Boring dependencies. Ask before adding any. Caret ranges plus the lockfile; exact pins
+   only for a hold recorded in `docs/DECISIONS.md`. These libraries move quickly, so the
+   lockfile fixes exact versions and `package.json` uses caret ranges.
 4. When simplicity and correctness conflict, flag the tradeoff in a comment and in the
    reply. Never silently pick either side.
 5. No lock-free tricks. Concurrency control is plain database status transitions
@@ -42,7 +42,7 @@ Last checked: 2026-11-05, against the versions listed in section 3. Modules 8.5 
 | --------------- | ------------------------------------------------------------ | -------------- | ------------------------------------------------------------------------------------------ |
 | Runtime         | Cloudflare Workers                                           | n/a            | Deployed to the owner's own Cloudflare account                                             |
 | App framework   | Void, native app mode (not framework mode)                   | `1.4.0`        | https://void.cloud/guide/ . Version-matched docs in `node_modules/void/docs/`              |
-| Package manager | npm (single app) or pnpm (multi-package repo, see 8.5)       | n/a            | `.npmrc` sets `save-exact=true`. No `^` or `~`                                             |
+| Package manager | npm (single app) or pnpm (multi-package repo, see 8.5)       | n/a            | Commit the lockfile; `package.json` uses caret ranges                                      |
 | Toolchain       | Vite+ (`vite-plus`, `vp` CLI): Vite, Vitest, Oxlint, Oxfmt   | `1.4.0`        | `vite` is overridden to `npm:@voidzero-dev/vite-plus-core@1.4.0`                           |
 | Language        | TypeScript 7, strict                                         | `7.0.2`        | Type-checked by `vp check` (`.ts` files only, see 9.4)                                     |
 | UI              | Svelte 5 through Void pages (`@void/svelte`, `voidSvelte()`) | `5.57.2`       | Server-rendered loaders and actions first. No React, no UI kits, no client state libraries |
@@ -91,7 +91,6 @@ These are project-independent. Copy them from Postarella and adjust only the mar
 
 | File             | What it does                                                                 | Adjust                                  |
 | ---------------- | ---------------------------------------------------------------------------- | --------------------------------------- |
-| `.npmrc`         | `save-exact=true`                                                            | nothing                                 |
 | `.editorconfig`  | UTF-8, LF, two-space indent; Markdown keeps trailing spaces                  | nothing                                 |
 | `.gitattributes` | `* text=auto eol=lf`, binaries marked, lockfile and migration meta generated | nothing                                 |
 | `.gitignore`     | ignores `.void/`, `.wrangler/`, `.void-wrangler.jsonc`, `.env*`, `dist/`     | nothing                                 |
@@ -99,8 +98,8 @@ These are project-independent. Copy them from Postarella and adjust only the mar
 | `vite.config.ts` | Void plugins off under Vitest, type-aware lint, fmt ignores                  | `fmt.ignorePatterns`                    |
 | `void.config.ts` | compatibility date and flags                                                 | date; flags only if a module needs them |
 
-With pnpm, `.npmrc` still carries `save-exact=true`, and `.gitattributes` marks
-`pnpm-lock.yaml` as generated instead of `package-lock.json`.
+With pnpm, `.gitattributes` marks `pnpm-lock.yaml` as generated instead of
+`package-lock.json`.
 
 `package.json` scripts (single app; in a multi-package repo these go in each app):
 
@@ -178,9 +177,10 @@ other company apps, use module 8.7 instead and do not add this module.
 - `auth.ts` with `defineAuth`. Native Void apps only. Spread `defaults` explicitly; Void
   does not deep merge.
 - Plugin tables must appear in `void db generate` output.
-- Better Auth and its plugins share one exact version. Bouncer tracks the latest stable
+- Better Auth and its plugins resolve to one version. Bouncer tracks the latest stable
   release (SPEC D8), as long as Void's range accepts it (Void 1.4.0 requires
-  `^1.7.11`), so pnpm keeps one copy that Void also uses.
+  `^1.7.11`), so pnpm keeps one copy that Void also uses. They are not pinned: they use
+  caret ranges.
 - Closed sign-up (single-owner or invite-only apps): a
   `databaseHooks.user.create.before` hook that throws `APIError` when the new user is
   not allowed (a user already exists, or no invite matches). It covers every sign-up
@@ -283,7 +283,6 @@ Proven in the Bouncer repo on 2026-11-07 with pnpm `12.16.1`, Void `1.4.0`, Vite
   pnpm-workspace.yaml    packages, overrides, allowBuilds, peerDependencyRules
   package.json           "private": true, "packageManager", root scripts that fan out
   tsconfig.base.json     strict settings every workspace extends
-  .npmrc                 save-exact=true
   packages/<name>/       libraries (module 8.6)
   apps/<name>/           Void apps, each with the section 4 layout
   ```
@@ -336,7 +335,9 @@ Use for TypeScript packages that are imported by apps rather than deployed.
   build step. For publishing, `publishConfig` swaps `exports` to built JavaScript and
   `.d.ts` files in `dist/` (pnpm applies `publishConfig` on pack and publish). Public
   scoped packages also need `access: "public"`. KIFF's npm scope is `@kiffcollective`.
-  Publish from CI only.
+  Publish from CI only, by npm trusted publishing (no token), with `repository` in each
+  `package.json`. The first version of a new package is the one exception: the operator
+  stage publishes it by hand.
 - Build with `vp pack`, configured in `vite.config.ts` as
   `pack: { entry: ["src/index.ts"], dts: true }`. It bundles to `dist/index.mjs` and
   `dist/index.d.mts`, so explicit `.ts` imports disappear, and workspace dependencies
@@ -357,6 +358,11 @@ repo's `docs/SPEC.md`.
 - Install `@kiffcollective/bouncer-kit` and `@kiffcollective/bouncer-core` (MIT).
   Create one kit instance in a small `server/` helper with the auth server URL, issuer
   and this app's audience.
+- The app declares its own permissions as a Bouncer manifest
+  (`bouncer.permissions.json`; the format is the Bouncer repo's SPEC and
+  `manifest.schema.json`). It asks the auth deployer to accept them: a reviewed PR copies
+  the file into the auth server's `permissions/` folder. The app has no permissions of its
+  own in code.
 - Pages: call `verify(request)` in loaders and actions. Routes: use
   `requirePermission(resource, action)`.
 - CSRF for cookie-authenticated writes is handled inside `verify()` by an Origin check.

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Production secrets for this project, kept in Infisical and pushed to Cloudflare.
-// Copied from the Pancakes template (Postarella), with Bouncer's Worker name lookup.
+// Owned by the Pancakes template: `pancakes update` replaces this file.
 // Node only, no dependencies. Never prints a secret value. See docs/TECH_STACK.md
 // module 8.8 and the newsecret skill.
 
@@ -9,6 +9,7 @@ import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { stripVTControlCharacters } from "node:util";
 
 const USAGE = `Production secrets: Infisical is the store, the Cloudflare Worker gets copies.
 
@@ -16,7 +17,8 @@ const USAGE = `Production secrets: Infisical is the store, the Cloudflare Worker
   node scripts/secrets.mjs list              names stored in Infisical for production
   node scripts/secrets.mjs gen NAME [BYTES]  make a random key (default 32 bytes) and store it
        --shared: store it in the shared folder for other apps too, and link it here
-  node scripts/secrets.mjs gen-jwk NAME      make an ES256 private JWK (atproto client key) and store it
+  node scripts/secrets.mjs gen-jwk NAME      make an ES256 private JWK (for example an OAuth
+                                             client key) and store it
   node scripts/secrets.mjs link NAME         use the shared secret NAME from the shared folder
   node scripts/secrets.mjs adopt NAME...     let push replace a Worker value set by hand
                                              (only once the maintainer has put the real
@@ -30,6 +32,7 @@ Credentials: INFISICAL_CLIENT_ID and INFISICAL_CLIENT_SECRET (a machine identity
 INFISICAL_API_URL overrides https://app.infisical.com/api.`;
 
 const NAME_RE = /^[A-Z][A-Z0-9_]*$/;
+const byName = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const FOLDER_RE = /^(\/[A-Za-z0-9_-]+)+$/;
 // An Infisical reference that did not expand, such as ${prod.shared.NAME}.
 const REF_RE = /\$\{[\w.-]+\}/;
@@ -37,6 +40,8 @@ const REF_RE = /\$\{[\w.-]+\}/;
 // names push has set (or the maintainer adopted), so push never replaces a value that
 // someone set by hand. Never pushed: it is not declared in env.ts.
 const STATE_KEY = "PANCAKES_WORKER_STATE";
+// The package manager that ran this script (npm or pnpm), for the commands it suggests.
+const RUN = `${(process.env.npm_config_user_agent ?? "pnpm").split("/")[0]} run`;
 const API = (process.env.INFISICAL_API_URL || "https://app.infisical.com/api").replace(/\/$/, "");
 
 function fail(message) {
@@ -64,7 +69,7 @@ function settings() {
 }
 
 // A Windows user variable set after this terminal started is not in process.env yet.
-function credential(name) {
+function readCredential(name) {
   if (process.env[name]) return process.env[name];
   if (process.platform === "win32") {
     try {
@@ -76,7 +81,14 @@ function credential(name) {
       if (m) return m[1].trim();
     } catch {}
   }
-  fail(`${name} is not set. See docs/TECH_STACK.md module 8.8 (per machine, once).`);
+  return undefined;
+}
+
+function credential(name) {
+  return (
+    readCredential(name) ??
+    fail(`${name} is not set. See docs/TECH_STACK.md module 8.8 (per machine, once).`)
+  );
 }
 
 // --------------------------------------------------------------------------- Infisical
@@ -174,7 +186,7 @@ function readState(secrets) {
 }
 
 async function saveState(token, s, state, worker, names) {
-  const value = JSON.stringify({ worker, names: [...new Set(names)].sort() });
+  const value = JSON.stringify({ worker, names: [...new Set(names)].sort(byName) });
   await ensureFolder(token, s, s.path);
   await writeSecret(token, s, STATE_KEY, value, s.path, { update: state.exists });
 }
@@ -193,9 +205,10 @@ function checkOwner(state, worker) {
 // The Worker name Void deploys to, from the config `void prepare` writes (postinstall).
 function workerName({ required = true } = {}) {
   const file = ".void-wrangler.jsonc";
-  // Bouncer: Void records the deployed Worker in void.lock.json, not .void-wrangler.jsonc.
+  // Void can record the deployed Worker in void.lock.json instead.
   if (!existsSync(file) && existsSync("void.lock.json")) {
-    return JSON.parse(readFileSync("void.lock.json", "utf8")).resolved?.name ?? null;
+    const name = JSON.parse(readFileSync("void.lock.json", "utf8")).resolved?.name;
+    if (name) return name;
   }
   if (!existsSync(file)) {
     if (required) fail(`${file} is missing. Run pnpm install (its postinstall runs void prepare).`);
@@ -225,7 +238,7 @@ function runVoid(args, input = "") {
     timeout: 180_000,
   });
   // Strip colour codes; Void's messages name secrets, never their values.
-  const output = `${r.stdout ?? ""}${r.stderr ?? ""}`.replace(/\x1b\[[0-9;]*m/g, "").trim();
+  const output = stripVTControlCharacters(`${r.stdout ?? ""}${r.stderr ?? ""}`).trim();
   return { ok: r.status === 0, output };
 }
 
@@ -307,19 +320,19 @@ async function cmdGen(s, name, extra, shared) {
     console.log(`${name} made (${bytes} bytes) and stored in Infisical ${s.env}:${where}.`);
   }
   if (shared) await linkShared(token, s, name, app);
-  console.log("`pnpm run deploy` sends it to the Worker.");
+  console.log(`"${RUN} deploy" sends it to the Worker.`);
 }
 
-// An ES256 private key as a JWK with a kid, for signing client assertions (Bouncer's
-// AUTH_ATPROTO_PRIVATE_KEY). Web Crypto only, so no dependency. The kid names the day it
-// was made, which tells keys apart during a rotation.
+// An ES256 private key as a JWK with a kid, for signing client assertions. Web Crypto
+// only, so no dependency. The kid names the day it was made, which tells keys apart
+// during a rotation.
 async function makeEs256Jwk() {
   const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, [
     "sign",
     "verify",
   ]);
   const { kty, crv, x, y, d } = await crypto.subtle.exportKey("jwk", pair.privateKey);
-  const kid = `bouncer-${new Date().toISOString().slice(0, 10).replaceAll("-", "")}`;
+  const kid = `key-${new Date().toISOString().slice(0, 10).replaceAll("-", "")}`;
   return JSON.stringify({ kty, crv, x, y, d, alg: "ES256", kid });
 }
 
@@ -336,7 +349,7 @@ async function cmdGenJwk(s, name) {
     await writeSecret(token, s, name, await makeEs256Jwk(), s.path);
     console.log(`${name} made (ES256 JWK) and stored in Infisical ${s.env}:${s.path}.`);
   }
-  console.log("`pnpm run deploy` sends it to the Worker.");
+  console.log(`"${RUN} deploy" sends it to the Worker.`);
 }
 
 async function linkShared(token, s, name, app) {
@@ -381,6 +394,19 @@ async function cmdAdopt(s, names) {
 }
 
 async function cmdPush(s) {
+  // Someone deploying their own copy of an open source project has no access to the
+  // maintainer's Infisical. They set Worker secrets with `void secret put` instead, and
+  // `void deploy` still refuses if a required one is missing.
+  const id = readCredential("INFISICAL_CLIENT_ID");
+  const secret = readCredential("INFISICAL_CLIENT_SECRET");
+  if (!id && !secret) {
+    warn(
+      "no Infisical credentials (INFISICAL_CLIENT_ID, INFISICAL_CLIENT_SECRET); push " +
+        "skipped. Set Worker secrets with `void secret put NAME` (module 8.8, deploying " +
+        "without Infisical).",
+    );
+    return;
+  }
   const token = await login();
   const app = await listSecrets(token, s, s.path);
   const state = readState(app);
@@ -414,7 +440,7 @@ async function cmdPush(s) {
       problems.push(
         `${name} is already on the Worker, set outside this script; pushing would replace it. ` +
           `If Infisical holds the real value, the maintainer says so and you run: ` +
-          `pnpm run secrets adopt ${name}`,
+          `${RUN} secrets adopt ${name}`,
       );
     } else {
       ready.push(x);
@@ -466,7 +492,7 @@ async function cmdStatus(s) {
   if (remote.missing) console.log("  The Worker does not exist yet.");
   const yes = (b) => (b ? "yes" : "-");
   const rows = [["NAME", "INFISICAL", "WORKER", "ENV.TS", "PUSH"]];
-  for (const name of [...new Set([...stored, ...declared, ...onWorker])].sort()) {
+  for (const name of [...new Set([...stored, ...declared, ...onWorker])].sort(byName)) {
     const i = stored.has(name);
     const w = remote.ok ? onWorker.has(name) : null;
     const d = declared.has(name);

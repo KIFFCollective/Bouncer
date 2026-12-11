@@ -1,10 +1,18 @@
 {
   "name": "@kiffcollective/bouncer-core",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Shared types, permission vocabulary and constants for Bouncer auth.",
+  "homepage": "https://github.com/KIFFCollective/Bouncer/tree/main/packages/core#readme",
+  "bugs": "https://github.com/KIFFCollective/Bouncer/issues",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/KIFFCollective/Bouncer.git",
+    "directory": "packages/core"
+  },
   "files": [
-    "dist"
+    "dist",
+    "manifest.schema.json"
   ],
   "type": "module",
   "sideEffects": false,
@@ -24,10 +32,11 @@
     "build": "vp pack",
     "check": "vp check",
     "fix": "vp check --fix",
+    "prepack": "pnpm run build",
     "test": "vp test run"
   },
   "devDependencies": {
-    "typescript": "7.0.2",
-    "vite-plus": "1.9.0"
+    "typescript": "^7.0.2",
+    "vite-plus": "^1.9.0"
   }
 }

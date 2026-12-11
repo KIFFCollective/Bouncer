@@ -1,5 +1,9 @@
 {
   "extends": ["../../tsconfig.base.json", "./.void/tsconfig.json"],
+  "compilerOptions": {
+    // The permission manifests in permissions/ are imported as JSON modules (D49).
+    "resolveJsonModule": true
+  },
   "include": ["**/*.ts", ".void/**/*.d.ts"],
   "exclude": ["node_modules", "dist"]
 }

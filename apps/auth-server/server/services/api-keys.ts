@@ -11,6 +11,7 @@ import {
 import { isAPIError } from "better-auth/api";
 import { MAX_KEY_DAYS, ORG_KEYS, USER_KEYS } from "../api-key-config.ts";
 import type { BouncerAuth } from "../void-auth.ts";
+import { vocabulary } from "../permissions.ts";
 import { AccountError } from "./accounts.ts";
 import { recordAudit } from "./audit.ts";
 import {
@@ -86,7 +87,10 @@ export async function createKey(
   if (input.owner === "org" && !canManageOrgKeys(membership)) {
     throw new AccountError("owner", "Only owners and admins can create organization keys.");
   }
-  const requested = fromStatements(toStatements(input.permissions.filter(isPermissionString)));
+  const requested = fromStatements(
+    vocabulary,
+    toStatements(input.permissions.filter(isPermissionString)),
+  );
   if (requested.length === 0 || requested.length !== new Set(input.permissions).size) {
     throw new AccountError("permissions", "Choose at least one permission from the list.");
   }

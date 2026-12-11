@@ -1,0 +1,18 @@
+{
+  "app": "demo",
+  "name": "Demo app",
+  "resources": {
+    "demo": {
+      "description": "The example app that proves the kit.",
+      "actions": {
+        "read": "See the demo page.",
+        "write": "Post to the demo route."
+      }
+    }
+  },
+  "roles": {
+    "owner": ["demo:read", "demo:write"],
+    "admin": ["demo:read", "demo:write"],
+    "member": ["demo:read"]
+  }
+}

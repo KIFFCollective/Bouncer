@@ -208,7 +208,7 @@ describe("atproto sign-in flow (mocked network)", () => {
       "verify",
     ]);
     const { kty, crv, x, y, d } = await crypto.subtle.exportKey("jwk", pair.privateKey);
-    const stored = JSON.stringify({ kty, crv, x, y, d, alg: "ES256", kid: "bouncer-20261208" });
+    const stored = JSON.stringify({ kty, crv, x, y, d, alg: "ES256", kid: "key-20261208" });
     const network = createMockAtproto();
     const alice = network.addIdentity("alice");
     const client = createAtprotoClient({

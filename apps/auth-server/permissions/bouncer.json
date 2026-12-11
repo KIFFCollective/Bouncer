@@ -1,0 +1,23 @@
+{
+  "app": "bouncer",
+  "name": "Bouncer",
+  "resources": {
+    "billing": {
+      "description": "Plans and balances of an organization (SPEC 18).",
+      "actions": {
+        "read": "See the organization's plan, allowances and balances.",
+        "manage": "Assign plans and adjust credits. Billing operators only."
+      }
+    },
+    "usage": {
+      "description": "Writing metered usage to the billing server.",
+      "actions": {
+        "write": "Record usage for an organization. Machine clients only; no role grants it."
+      }
+    }
+  },
+  "roles": {
+    "owner": ["billing:read", "billing:manage"],
+    "admin": ["billing:read", "billing:manage"]
+  }
+}

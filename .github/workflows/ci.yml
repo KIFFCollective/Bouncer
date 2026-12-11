@@ -12,12 +12,12 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # Reads the pnpm version from "packageManager" in the root package.json.
-      - uses: pnpm/action-setup@v6.1.0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: pnpm
@@ -33,9 +33,9 @@ jobs:
   smoke:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7.0.1
-      - uses: pnpm/action-setup@v6.1.0
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: pnpm
@@ -51,8 +51,10 @@ jobs:
           {
             echo "AUTH_BOOTSTRAP_EMAIL=owner@example.com"
             echo "AUTH_SETUP_TOKEN=$token"
-            # demo-app, plus a second audience that smoke-m4 uses for a wrong-audience token.
-            echo "AUTH_OAUTH_RESOURCES=http://localhost:5181,http://localhost:5182"
+            # demo-app named by its manifest app id, so its audience carries demo's scopes
+            # as its allowlist (D49), plus a second bare audience that smoke-m4 uses for a
+            # wrong-audience token.
+            echo "AUTH_OAUTH_RESOURCES=demo=http://localhost:5181,http://localhost:5182"
             # The mock outside provider, mock Atmosphere network and mock Mastodon instances
             # that smoke-m6 serves on ports 5190, 5191 and 5192 (SPEC 17, M6).
             echo "AUTH_OUTSIDE_PROVIDERS=mock,atproto,mastodon"
@@ -82,3 +84,51 @@ jobs:
       - name: Dev server logs
         if: failure()
         run: tail -n 200 "$RUNNER_TEMP/auth-server.log" "$RUNNER_TEMP/demo-app.log"
+
+  # The billing server (SPEC 18) against a locally started auth server: a mock app reserves,
+  # commits and is refused at its cap.
+  smoke-billing:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Write local settings
+        run: |
+          token="$(openssl rand -hex 32)"
+          echo "::add-mask::$token"
+          echo "SETUP_TOKEN=$token" >> "$GITHUB_ENV"
+          {
+            echo "AUTH_BOOTSTRAP_EMAIL=owner@example.com"
+            echo "AUTH_SETUP_TOKEN=$token"
+            echo "AUTH_OAUTH_RESOURCES=http://localhost:5183"
+          } > apps/auth-server/.env
+          {
+            echo "BOUNCER_AUTH_URL=http://localhost:5180"
+            echo "BOUNCER_APP_URL=http://localhost:5183"
+          } > apps/billing-server/.env
+
+      - name: Start the auth server
+        run: |
+          pnpm --filter auth-server dev > "$RUNNER_TEMP/auth-server.log" 2>&1 &
+          timeout 900 bash -c 'until curl -sf http://localhost:5180/api/health; do sleep 2; done'
+
+      # The operator is named by user id, so the account must exist before the billing
+      # server reads its settings.
+      - name: Start the billing server
+        run: |
+          id="$(node apps/billing-server/scripts/smoke-u1.ts --print-operator-id)"
+          echo "BILLING_OPERATOR_IDS=$id" >> apps/billing-server/.env
+          pnpm --filter billing-server dev > "$RUNNER_TEMP/billing-server.log" 2>&1 &
+          timeout 900 bash -c 'until curl -sf http://localhost:5183/api/health; do sleep 2; done'
+
+      - run: node apps/billing-server/scripts/smoke-u1.ts
+
+      - name: Dev server logs
+        if: failure()
+        run: tail -n 200 "$RUNNER_TEMP/auth-server.log" "$RUNNER_TEMP/billing-server.log"

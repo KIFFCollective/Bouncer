@@ -15,9 +15,11 @@ export default defineEnv({
   /** `invite` (default): only invited addresses may sign up. `open`: anyone may. */
   AUTH_SIGNUP_MODE: oneOf(["invite", "open"]).default("invite"),
   /**
-   * The apps that accept this server's access tokens, as their origins, separated by
-   * commas: for example `https://demo.kiff.website`. Each is a token audience (OAuth
-   * `resource`) and must match the app's kit `audience`. Locally `http://localhost:5181`.
+   * The apps that accept this server's access tokens, separated by commas. Each entry is an
+   * app's origin (for example `https://demo.kiff.website`), or `appid=origin` to also give
+   * that audience the app's own manifest scopes as its allowlist (D49), for example
+   * `demo=https://demo.kiff.website`. Each entry is a token audience (OAuth `resource`) and
+   * must match the app's kit `audience`. Locally `http://localhost:5181`.
    */
   AUTH_OAUTH_RESOURCES: string().optional(),
   /**

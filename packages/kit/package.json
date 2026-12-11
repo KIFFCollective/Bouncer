@@ -1,21 +1,33 @@
 {
   "name": "@kiffcollective/bouncer-kit",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Turns a session, API key or access token into a Bouncer Principal.",
+  "homepage": "https://github.com/KIFFCollective/Bouncer/tree/main/packages/kit#readme",
+  "bugs": "https://github.com/KIFFCollective/Bouncer/issues",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/KIFFCollective/Bouncer.git",
+    "directory": "packages/kit"
+  },
   "files": [
     "dist"
   ],
   "type": "module",
   "sideEffects": false,
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./usage": "./src/usage.ts"
   },
   "publishConfig": {
     "exports": {
       ".": {
         "types": "./dist/index.d.mts",
         "default": "./dist/index.mjs"
+      },
+      "./usage": {
+        "types": "./dist/usage.d.mts",
+        "default": "./dist/usage.mjs"
       }
     },
     "access": "public"
@@ -24,14 +36,15 @@
     "build": "vp pack",
     "check": "vp check",
     "fix": "vp check --fix",
+    "prepack": "pnpm run build",
     "test": "vp test run"
   },
   "dependencies": {
     "@kiffcollective/bouncer-core": "workspace:*",
-    "jose": "6.2.19"
+    "jose": "^6.2.19"
   },
   "devDependencies": {
-    "typescript": "7.0.2",
-    "vite-plus": "1.9.0"
+    "typescript": "^7.0.2",
+    "vite-plus": "^1.9.0"
   }
 }

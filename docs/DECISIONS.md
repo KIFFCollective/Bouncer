@@ -420,3 +420,138 @@ section 4.
   and `AUTH_OUTSIDE_PROVIDERS=google,github,atproto,mastodon` were set through the Cloudflare
   secrets API, which is what `void secret put` calls. The value of `AUTH_OUTSIDE_PROVIDERS`
   before was assumed from 2026-12-09's entry, since the Worker does not reveal it.
+- 2026-12-09: The operator ran the M4 live token check on auth.kiff.website and
+  demo.kiff.website (`docs/guides/m4-token-check.md`), and it passed. M4 is done.
+- 2026-12-09: Usage and billing accepted by the operator as planning only, outside v1
+  (`docs/research/quotas-and-billing.md`, SPEC section 18, `docs/roadmap/usage.md`). The
+  design and the limit kinds are accepted (D29, D30). No payment provider is selected:
+  the plan is provider agnostic, the first adapter is `manual`, and the real provider is
+  a later, open decision; Polar, Stripe and the others stay candidates in the research.
+  The other recommendations that do not depend on a provider are accepted as D31 to D39.
+  Postarella stays out unless it decides to host. Tax and legal points are open items
+  for later (TODO), not settled.
+- 2026-12-09: Metrics accepted by the operator as planning only, outside v1
+  (`docs/research/analytics-and-metrics.md`, SPEC section 19, `docs/roadmap/metrics.md`).
+  All nine recommendations in the report's section 9 are accepted as D40 to D48: only
+  KIFF-run deployments are measured and self-hosted copies send nothing; Analytics Engine
+  and Workers Logs behind a provider-neutral, off-by-default package in this repo;
+  Cloudflare Web Analytics for pages, Traks only as a later trial from source in a
+  separate account; no Sundo; 90 day retention; analytics, operations and billing kept
+  apart; no telemetry in Better Watch Later. Legal points are open items for later
+  (TODO), not settled.
+- 2026-12-09: VERIFY (D39): Void supports app-defined Durable Objects
+  (`defineDurableState` in `durable-objects/`, SQLite backed, native apps;
+  `node_modules/void/docs/guide/durable-state.md` at Void 1.12.2). Not used.
+- 2026-12-09: U1 billing server built as `apps/billing-server` (name still open, D31).
+  Choices the spec left open, each the simpler one:
+  - Meters and plans are code (`server/plans.ts`), not tables: changing a plan is a
+    reviewed deploy and there is no plan editor to secure.
+  - Raw D1 SQL, not Drizzle queries, so each exact rule is one conditional statement in a
+    `batch()`, and the unit tests run the same SQL on `node:sqlite` with the real
+    migrations. Column names are not type checked.
+  - Periods are calendar months in UTC. Unused grants do not carry over; operator
+    adjustments to credits do, and an overdraft stays owed.
+  - Operators are auth user ids listed in `BILLING_OPERATOR_IDS`, signed in with a
+    session. `billing:manage` cannot assign plans: every organization owner holds it.
+  - A refused reservation stores nothing, so the same key is looked at again later. A
+    repeat of a closed reservation answers 409 `reservation_closed`; a key reused for
+    another request answers 409 `idempotency_conflict`.
+  - Keys are unique per OAuth client and meter. Replacing an app's client starts a new
+    key space.
+  - A commit after the reservation expired is recorded, because the work was done.
+- 2026-12-09: Changes from the security review of U1 (SPEC 18 rules):
+  - Machine clients are least privilege: the operator registers each client id to an app,
+    and a client reads and writes only that app's meters. Kept in a billing server table,
+    not in a token claim or the auth server, so nothing about `Principal` changes.
+  - Not restricted by organization: it cannot be derived safely, since a machine token has
+    no organization and an app serves many. Recorded as a trust assumption in SPEC 18.
+  - A commit records at most the reservation plus 10%, and after expiry at most what is
+    still available. Capped, not refused, so an under-estimate is still charged. The kit's
+    `commit` returns what was recorded.
+  - `record` refuses credits meters. A used key with a different write is a conflict.
+  - A gauge `asOf` more than 5 minutes ahead is refused; a smaller lead counts as now.
+  - The kit sends the token over plain HTTP only to this machine or a custom `fetch`.
+  - Not built: rate limits and a check that an organization exists (the billing server
+    cannot ask auth about organizations). Charging a commit to the period of its
+    reservation: a commit across a month end counts in the new month.
+- 2026-12-10: Version policy: caret ranges plus the lockfile; exact pins only for holds
+  recorded here. save-exact removed. This replaces the 2026-11-13 "one exact version"
+  rule. Better Auth and its plugins still resolve to one version; they are not pinned.
+- 2026-12-10: The operator approved the pluggable permissions research
+  (`docs/research/pluggable-permissions-and-release.md`, PR 18) as D49 to D53: manifests
+  as data with no per-product npm package; free resource names, checked for clashes;
+  manifests may grant to owner, admin and member; no deployer overrides yet; the loader
+  lands before Paparazzi's permissions and before the first release. PR 17 is reworked
+  under D53: `textures` stays out of `core` and arrives as
+  `apps/auth-server/permissions/paparazzi.json`; of PR 17 only the two `prepack` scripts
+  are kept, and its tarball guide (`docs/guides/install-packed-packages.md`) is dropped.
+  The research's release half (npm trusted publishing, staged first publish, release
+  workflow) is separate and still open; nothing is published by this change.
+- 2026-12-10: Manifests are JSON files in `apps/auth-server/permissions/`, statically
+  imported by `server/permissions.ts` so they are bundled at build time and the Worker
+  reads no file system. Node loads the same imports for `void db generate` through the
+  `with { type: "json" }` import attribute (checked locally with Node 26; CI runs
+  Node 24, which supports the attribute the same way). A copied file that is not listed in
+  the loader is inert, and the loader's test compares the folder with the list. Tradeoff,
+  simplicity over availability: a bad manifest stops the auth server (fail closed) rather
+  than being skipped; the loader test fails CI first, so a bad file should never deploy.
+- 2026-12-10: `demo` moved out of `core` into `demo.json`; `billing` and `usage` moved
+  from `core`'s code into the built-in `bouncer.json`. `core` keeps the format, the
+  schema and the merge only (D3 amended), so the merged role map is unchanged from main
+  plus PR 17's `textures` (the loader test pins it). The kit's token filter now checks the
+  `resource:action` format only (`isPermission`), not catalog membership, because each
+  deployment's vocabulary differs; the auth server still narrows user tokens through
+  `entitlements`, so nothing widens.
+- 2026-12-10: VERIFY, per-resource scope allowlists: `@better-auth/oauth-provider` supports
+  `allowedScopes` on seeded resources (object entries `{ identifier, allowedScopes }` in
+  the `resources` option); a token request's scopes are intersected with each requested
+  resource's list, and an empty intersection fails with `invalid_scope` (checked in the
+  installed plugin's source). `resourceSeedMode` defaults to `insertOnly`, so an existing
+  row (production's `https://demo.kiff.website`) keeps its null allowlist and unchanged
+  behavior until the row is re-created; new audiences get their allowlist at first seed.
+  `AUTH_OAUTH_RESOURCES` accepts `appid=origin` beside bare origins; the plain form keeps
+  working (TODO notes the production switch).
+- 2026-12-10: Fixes from the PR 20 security review of the permission manifests:
+  - Audience rows are seeded with the plugin's `resourceSeedMode: "merge"` instead of its
+    insertOnly default, so switching an existing `AUTH_OAUTH_RESOURCES` entry to
+    `appid=origin` applies on the next boot and later manifest changes reach seeded rows.
+    Merge updates only the fields an entry names (checked in the installed 1.7.29's
+    `buildSeedUpdate`): bare-origin entries are plain strings that name no field, and rows
+    changed elsewhere keep their edits; `appid=` entries name `allowedScopes` only. This
+    replaces the insertOnly note above.
+  - The same origin twice in different forms in `AUTH_OAUTH_RESOURCES` fails start up with
+    an `AuthSettingsError` instead of silently keeping the first entry, which could drop an
+    allowlist (fail closed). An exact duplicate entry still names one audience.
+  - A resource named like a JavaScript prototype key (`constructor` passes the slug check)
+    is a `ManifestError`, and `toStatements` groups with `Object.hasOwn`, so user input
+    reaching it through key creation (`constructor:read`) is a form error, not a 500.
+  - smoke-m4 pins the per-audience allowlist end to end: a mixed request loses the other
+    app's scope, and a request with nothing left after the allowlist is refused with
+    `invalid_scope`. A permissions test pins `RESERVED_RESOURCES` against Better Auth's
+    organization `defaultStatements`, so an upgrade that adds a statement cannot let a
+    manifest shadow it.
+- 2026-12-10: npm release (the release half of PR 18, approved by the operator). Version
+  `0.1.0`. `.github/workflows/release.yml` publishes on a `v*` tag by npm trusted
+  publishing with provenance, behind the `npm` GitHub environment with a required
+  reviewer; no npm token; no Changesets; `prepack` stays. `0.1.0` is stage published
+  from the operator's machine, the one exception to "never publish from a local machine",
+  and so has no provenance. Checked on docs.npmjs.com: trusted publishing needs npm
+  11.5.1 and Node 22.14.0 or later, `id-token: write` and a GitHub hosted runner;
+  staging needs npm 11.15.0 and can create a new package (public placeholder
+  `0.0.0-stage`); `npm trust` needs the package to exist; `npm publish` must be
+  allowed explicitly on the trusted publisher; a new publisher expires after 2 days
+  unused. The workflow builds in a job without `id-token` and publishes the pnpm-built
+  tarballs from a second job that runs no repository code. Actions are pinned by commit
+  in all workflows. Not verified until the first CI release: provenance on
+  `npm publish <tarball>`.
+- 2026-12-10: `main` merged into `m6-s5-mastodon` for PR 11, as a merge commit. The three
+  conflicts were append-only dated logs (`docs/DECISIONS.md`, `docs/TODO.md`) and the
+  `AUTH_OAUTH_RESOURCES`/`AUTH_OUTSIDE_PROVIDERS` lines in the CI `.env` writer; both sides
+  were kept, so main's `demo=<origin>` resource form (D49) and the Mastodon provider coexist.
+  Decision numbers did not clash: D28 (allowlist) is the same decision on both sides and
+  main's new ones are D29 to D53. No migration changed: `20261209035219_strange_outlaw_kid`
+  (the Mastodon app table) is already applied in production, and the billing server keeps
+  its own journal (`20261210062015_past_hex`, never applied to the auth database). The
+  merged code needs a new auth-server Worker version to reach production; that deploy adds
+  no auth-server migration, and `AUTH_OAUTH_RESOURCES` can stay in its bare-origin form
+  until the operator switches demo to `demo=https://demo.kiff.website` (TODO).

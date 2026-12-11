@@ -26,6 +26,22 @@ Open work. **[Agent]** items a coding agent can do. **[Operator]** items need th
       `pnpm run deploy` in `apps/demo-app`.
 - [ ] **[Operator]** Later: remove the `AUTH_SETUP_TOKEN` secret from `auth-server`. The
       bootstrap administrator exists, so it unlocks nothing.
+- [ ] **[Operator]** Later (usage and billing, SPEC 18, before U3): choose the payment
+      provider, and whether it must be a merchant of record. Candidates are in
+      `docs/research/quotas-and-billing.md`; none is selected.
+- [ ] **[Operator]** Later (before any provider takes money): with an accountant or
+      adviser, settle VAT registration abroad and whether a merchant of record removes
+      it, who is the seller on the invoice, refund and consumer rights terms, and the
+      provider's acceptable use rules for each product (SPEC 18 open items).
+- [ ] **[Operator]** Later (metrics, SPEC 19, before a browser tracker or per-account
+      sharing goes live): with an adviser, confirm whether identifier-free server counts
+      need consent; whether cookieless trackers that hash IP and user agent daily need a
+      banner or count as personal data in the UK and EU, and whether `Sec-GPC` and `DNT`
+      are enough; what privacy notices KIFF-run services need; Cloudflare's data
+      processing terms; and browser store rules if an extension ever collected data.
+      None of these is settled (D45).
+- [ ] **[Operator]** Later (metrics S5, optional): decide whether to trial Traks, and
+      provide a separate Cloudflare account for it (D42, D43).
 - [ ] **[Operator]** Later: choose an email provider (for example Cloudflare Email or
       Resend) so invitations and email verification can be sent (DECISIONS 2026-11-08).
 - [x] **[Operator]** Outside identity linking (SPEC 17): confirm or change proposed
@@ -45,16 +61,33 @@ Open work. **[Agent]** items a coding agent can do. **[Operator]** items need th
 - [ ] **[Operator]** Check that a demo.kiff.website access token carries the
       `https://demo.kiff.website` audience: sign in to demo.kiff.website through OAuth and
       call its API with the Bearer token. An agent cannot get a production token alone.
+      Steps: `docs/guides/m4-token-check.md`.
 - [x] **[Operator]** M6 S3 on auth.kiff.website: sign in with a Bluesky account through an
       invitation, sign in again, link Bluesky to another account and remove it. All five
       steps passed with real Bluesky accounts (2026-12-09).
 - [x] **[Operator]** Mastodon allowlist (D28): `mastodon.social` only (2026-12-09).
 - [ ] **[Operator]** Before M6 S4: the allowlist of IndieAuth domains (D28).
-- [ ] **[Operator]** M6 S5 on auth.kiff.website: sign in with a mastodon.social account
+      For an IndieAuth test identity, see `docs/guides/indieauth-testing.md`.
+- [x] **[Operator]** M6 S5 on auth.kiff.website: sign in with a mastodon.social account
       through an invitation, sign in again, link it to another account, be refused a
-      second link of an account already used, and remove it.
-- [ ] **[Operator]** Later: add an npm automation token for `@kiffcollective` to CI
-      secrets before the first release (D12).
+      second link of an account already used, and remove it. The owner tested the feature
+      in production and every step passed (2026-12-10).
+- [ ] **[Operator]** First release (D12), steps in `docs/guides/releasing.md`: create the
+      `npm` GitHub environment, stage publish and approve `0.1.0`, set the npm package
+      settings.
+- [ ] **[Operator]** After the first release: set the trusted publisher on both packages,
+      then release `0.1.1` within 2 days and check that npm shows provenance.
+- [ ] **[Operator]** When the next app joins the auth server (Paparazzi): set
+      `AUTH_OAUTH_RESOURCES` to the `appid=origin` form, for example
+      `demo=https://demo.kiff.website,paparazzi=https://paparazzi.kiff.website`, so each
+      audience carries its app's scopes as its allowlist (D49). Rows are seeded with the
+      plugin's merge mode, so the existing demo resource row picks up its allowlist on the
+      next deploy; nothing needs re-creating.
+
+- [ ] **[Operator]** Billing server (U1), when wanted: deploy it by
+      `docs/guides/billing-server.md`.
+- [ ] **[Operator]** Billing server, before it faces untrusted load: add a rate limit
+      rule for its `/v1` routes in Cloudflare. The app has none.
 
 ## Agent
 
@@ -133,6 +166,16 @@ VERIFY items. Each one gets a `docs/DECISIONS.md` line when checked.
 - [x] **[Agent]** Evaluate the community audit log plugin for Better Auth. Not used: one
       small `audit_event` table written by the key service needs no new dependency, and
       Better Auth's key endpoints are disabled so the service sees every change.
-- [ ] **[Agent]** Evaluate npm provenance for releases from CI.
+- [x] **[Agent]** Evaluate npm provenance for releases from CI. Used: trusted publishing
+      generates it for a public package from a public repository (DECISIONS 2026-12-10).
 - [ ] **[Agent]** Root files (`docs/`, `*.md`, `.github/`, root `package.json`) are not
       covered by any workspace's `vp check`. Decide whether to add a root format check.
+- [x] **[Agent]** Usage and billing U0 (SPEC 18, D39): VERIFY in the Void docs whether an
+      app can define its own Durable Object class. It can (DECISIONS).
+- [x] **[Agent]** Usage and billing U1: the billing server with the manual adapter.
+- [ ] **[Agent]** Metrics S1 (SPEC 19, `docs/roadmap/metrics.md`): build
+      `packages/metrics` with the no-op, console and Analytics Engine sinks, the catalog
+      and the no-network tests. Confirm the package name with the operator first (D44).
+- [ ] **[Agent]** Metrics: VERIFY before S1 whether Analytics Engine samples data at high
+      volume, and before S3 whether Cloudflare Web Analytics supports custom events and
+      how long it keeps data (research report, marked unverified).

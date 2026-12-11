@@ -253,6 +253,17 @@ async function main(): Promise<void> {
     tooMuch.status === 400 && "permissions" in tooMuch.errors,
     "a member cannot create a key with more than their role",
   );
+  const prototype = await admin.browser.createKey({
+    owner: "user",
+    organizationId: org.id,
+    name: "prototype",
+    permissions: ["constructor:read"],
+  });
+  check(
+    prototype.status === 400 && "permissions" in prototype.errors,
+    "a prototype-key resource name is a form error, not a crash",
+    `got ${prototype.status}`,
+  );
   const memberOrgKey = await admin.browser.createKey({
     owner: "org",
     organizationId: org.id,

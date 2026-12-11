@@ -1,8 +1,11 @@
 # Bouncer Spec
 
-Status: v0.9, 2026-12-01. Decisions confirmed, including D17 to D28 (outside identity
-linking, section 17). M0 to M4 done except M4's live token check, M6 S1 code done (see
-`docs/roadmap/v1.md`).
+Status: v0.10, 2026-12-09. Decisions confirmed, including D17 to D28 (outside identity
+linking, section 17). M0 to M4 done, M6 S1 to S3 done (see `docs/roadmap/v1.md`).
+Usage and billing (section 18, D29 to D39) is accepted as planning only, outside v1
+(`docs/roadmap/usage.md`).
+Metrics (section 19, D40 to D48) is accepted as planning only, outside v1
+(`docs/roadmap/metrics.md`).
 
 ## 1. Purpose
 
@@ -35,7 +38,8 @@ Goals:
   console.
 - Third parties can be given delegated access through OAuth when needed.
 - Adding app N takes under an hour and needs no auth design thinking.
-- Roles are assigned centrally. All apps share one permission vocabulary.
+- Roles are assigned centrally. All apps share one permission format and one role set;
+  each deployment loads the vocabularies of the apps it serves (D49).
 
 Non-goals for v1:
 
@@ -88,12 +92,12 @@ All decisions below were confirmed by the operator on 2026-11-07. Each has a lin
 | --- | -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | D1  | First-party apps share one session cookie on `.company.com`                                              | Simplest, fewest moving parts                                                                                         | Every subdomain can read the cookie. Untrusted or outsider-run tools must use another domain or OAuth. Revisit if any app hosts user content                           |
 | D2  | The auth server ships as a template app, not a published package                                         | Better Auth's OAuth provider is changing quickly, and a template lets users upgrade on their own schedule             | Revisit once two deployments share identical config                                                                                                                   |
-| D3  | Permission catalog and role map live in `core`                                                           | Better Auth builds roles from one statements object, so one definition avoids mismatches                              | Auth owns the vocabulary. Apps add object-level checks in their own code                                                                                              |
+| D3  | Permission catalog and role map live in `core`                                                           | Better Auth builds roles from one statements object, so one definition avoids mismatches                              | Auth owns the vocabulary. Apps add object-level checks in their own code. Amended 2026-12-10: the format and merge live in `core`; the vocabularies are manifests each deployment loads (D49) |
 | D4  | Apps ask auth to validate sessions and keys. They never read its database                                | Auth stays the single owner of identity data                                                                          | One network call per check unless cached                                                                                                                              |
 | D5  | v1 accepts JWT access tokens only, no opaque tokens                                                      | Verify locally against the JWKS                                                                                       | Claims are frozen until expiry, so keep lifetimes short                                                                                                               |
 | D6  | Apps are Void native apps. Login, consent and key pages are server-rendered Svelte 5 Void pages          | No React (author preference). Matches the standard stack. Void routes run on Hono, which answers the old Hono question | Svelte files are not type-checked under TypeScript 7 (TECH_STACK trap 9.4), so page logic lives in `.ts` files                                                         |
 | D7  | One pnpm workspace holds every package and app                                                           | pnpm workspaces make cross-package links and per-package scripts simple                                               | Differs from the npm default in TECH_STACK. Covered by TECH_STACK module 8.5                                                                                          |
-| D8  | Better Auth and its plugins track the latest stable Better Auth release, all on one exact version. Raise it whenever a newer stable release exists | Bouncer must not fall behind Better Auth features. Void declares a range (`^1.7.11` at Void `1.4.0`), so pnpm gives Void the same copy | A release outside Void's range needs a Void upgrade first. Each raise is checked with `check`, `test` and the smoke scripts. Changed by the operator 2026-11-21 |
+| D8  | Better Auth and its plugins track the latest stable Better Auth release, all on one version. Raise it whenever a newer stable release exists | Bouncer must not fall behind Better Auth features. Void declares a range (`^1.7.11` at Void `1.4.0`), so pnpm gives Void the same copy | A release outside Void's range needs a Void upgrade first. Each raise is checked with `check`, `test` and the smoke scripts. Changed by the operator 2026-11-21 |
 | D9  | `kit` depends only on `jose`. Hono is an optional peer dependency used by `requirePermission`            | Small Worker bundles. Apps that only use page loaders do not need the middleware                                      | No `zod` in `kit`: config is checked with plain code so `kit` does not force a `zod` version on apps. This is a simplicity versus consistency tradeoff with TECH_STACK |
 | D10 | `auth-server` uses Better Auth's OAuth provider plugin, not the `mcp()` plugin                           | This server is a general OAuth provider for many apps. Overrides TECH_STACK 8.2, which is for one app serving MCP      | VERIFY the plugin works through Void's `defineAuth`. The OIDC provider plugin is deprecated and not used                                                               |
 | D11 | CI runs `demo-app` against a locally started `auth-server` on each change                                | The examples are the integration tests. Overrides the TECH_STACK rule that smoke scripts never run in CI               | Slower CI. VERIFY that both apps start under `vp dev` in CI and share cookies on `localhost`                                                                          |
@@ -123,6 +127,56 @@ questions, the same day.
 | D26 | Some roles need two or more sign-in methods on the account. Organization owner is the first | An owner account with one method is one lost or hijacked method away from losing or leaking the organization | Which roles, what counts as a method, and what happens to existing single-method owners are settled in M6 S2 |
 | D27 | An invitation can be accepted by a person who already has an account: signed in, they redeem it, and may link a new outside identity in the same flow under D22 | Otherwise an invited person with an account would need a second account | The invitation still never matches on email from an outside provider (D18, D21) |
 | D28 | Mastodon instances and IndieAuth domains are allowlisted. The list is empty by default | Anyone can run these issuers (section 17 threat note), so fail closed | The operator maintains the list. Revisit if open sign-in is wanted |
+
+### Usage and billing decisions
+
+From the operator's answer to `docs/research/quotas-and-billing.md` on 2026-12-09.
+Planning only: nothing is built. No payment provider is selected (section 18).
+
+| ID  | Decision | Why | Cost or revisit when |
+| --- | -------- | --- | -------------------- |
+| D29 | Limits come in three kinds: hard quotas (on a level, such as stored bytes, or on a count per period, such as posts a month), prepaid credits, and metered usage billed later. One ledger holds all of them | Each needs a different check: compare a level, reserve from a balance, or only record | None expected |
+| D30 | Bouncer owns plans, allowances and the usage ledger, and decides "allowed or not" without calling a provider. A provider only handles money, through a provider-neutral adapter. The first adapter is `manual` (the operator assigns plans, no money moves). The real provider is a later, open decision | Apps keep working when a provider is down, no provider enforces limits at the moment of use anyway, and providers can be swapped | Two ledgers to reconcile once money moves: ours for access, the provider's for invoices |
+| D31 | Billing lives in a new template app, `apps/billing-server` (name open), not in `auth-server`. It is a kit consumer: apps call it with Bouncer machine tokens | Keeps auth's D1 and secrets apart, proves the kit, optional to deploy (D2 style) | One more Worker and D1 per deployment that meters |
+| D32 | The billing subject is the organization. A principal without an `orgId` is refused metered features | Principals already act in one organization (section 10) | A solo user needs a personal organization. A per-member cap can be a meter dimension later |
+| D33 | No provider's Better Auth plugin goes into `auth-server`. Provider code lives only in billing server adapters | Those plugins are user-first, tie Bouncer to one provider, and would not follow D8's exact version | Any provider SDK in the billing server is a dependency to approve |
+| D34 | Vocabulary: plan, allowance, meter, ledger. `entitlements` keeps meaning role permissions in tokens | Avoids two meanings for one word | None |
+| D35 | `Principal` and token claims do not change. Allowances are read from the billing server, not carried in tokens | `Principal` stays minimal; claims are frozen for 15 minutes (D5) and allowances change faster | One call per expensive action |
+| D36 | Plan limits are refused with HTTP 402 and `quota_exceeded` or `insufficient_credits`. 429 stays for rate limits (`rate_limited`) | Lets clients tell "buy more" from "slow down" | An app whose clients cannot show 402 well (git-lfs in Hoard) may use another status; checked in that app |
+| D37 | A past-due subject keeps access for 7 days. If the billing server is unreachable, expensive meters fail closed; an app may choose to fail open for cheap meters and backfill with the same idempotency keys | Fail closed (section 3) where it costs money; no outage for trivial counts | Grace length revisited when a real provider is chosen |
+| D38 | Apps call it through a new kit entry point, `@kiffcollective/bouncer-kit/usage`, with no new dependency | D9: small bundles; apps that do not meter do not load it | Revisit a separate package if it grows |
+| D39 | Exact counters use D1 with conditional updates. A Durable Object per organization only if D1 contention shows | Simplest, and the claim pattern KIFF apps already use | Whether Void supports app-defined Durable Objects is VERIFY |
+
+### Metrics decisions
+
+From the operator's answer to `docs/research/analytics-and-metrics.md` on 2026-12-09.
+Planning only: nothing is built (section 19).
+
+| ID  | Decision | Why | Cost or revisit when |
+| --- | -------- | --- | -------------------- |
+| D40 | Only deployments KIFF runs are measured. Self-hosted copies of KIFF products send nothing to KIFF, and the code has no switch for it | Opt-in is real only if doing nothing means no metrics path at all | Revisit only with a separate explicit opt-in and a published list of fields |
+| D41 | Server-side events and operational counts on KIFF-run deployments go to Cloudflare Analytics Engine, behind a provider-neutral package. Logs and traces use Workers Logs | Already on Cloudflare, one dataset per app, no new product | Analytics Engine billing is not live yet, so prices may change |
+| D42 | Web page analytics on KIFF-run pages use Cloudflare Web Analytics first. Traks is an optional later trial if custom events, funnels or MCP access are needed | Free, cookieless, nothing to deploy | Revisit when a question needs custom events |
+| D43 | Sundo is not used in KIFF products. If Traks is adopted, it is deployed from a pinned commit with wrangler into a separate Cloudflare account | Sundo's licence forbids publishing its code. The Traks wizard asks for broad account access | Sundo may still be looked at for the marketing website only |
+| D44 | The metrics package lives here as `packages/metrics`, `@kiffcollective/bouncer-metrics` (name open), MIT, with no dependencies. It imports neither `core` nor `kit` | Reuses this repo's npm publishing. AGPL apps can use an MIT package | Revisit a separate repo if it grows or gains non-Worker users |
+| D45 | Off by default: no `KIFF_METRICS` means a no-op sink, no network call, no binding and no resource. Turning it on needs the variable and its resource (binding or endpoint). End-user consent is a separate layer: identifier-free server counts on; per-account browser and dashboard sharing off until an adviser confirms; `Sec-GPC` and `DNT` respected | Self-hosters get the good path by doing nothing. A deployer's choice does not replace a person's | Consent defaults revisited after legal advice (TODO) |
+| D46 | Product events are kept 90 days and logs 7 days. Anything kept longer is aggregated first | Matches Analytics Engine's 3 months and the Workers Logs default | None expected |
+| D47 | Product analytics, operational metrics and billing usage stay apart. Metrics events never carry `orgId`, principal ids or ledger keys. The billing server never reads analytics data. Product and ops events use separate datasets | Analytics is approximate and short-lived; the ledger must be exact and audited (D29, D30) | An app that needs both makes two calls |
+| D48 | Better Watch Later gets no telemetry | Its manifest declares no data collection, which is part of why people install it | None |
+
+### Permission manifest decisions
+
+From the operator's approval of `docs/research/pluggable-permissions-and-release.md`
+(PR 18), 2026-12-10. The release half of that research (npm publishing) is separate and
+still open; only the permissions decisions are confirmed.
+
+| ID  | Decision | Why | Cost or revisit when |
+| --- | -------- | --- | -------------------- |
+| D49 | Products declare permissions as data: a `bouncer.permissions.json` manifest kept in each product's repo, copied into the auth deployment's `permissions/` folder by a reviewed PR. No per-product npm package | Adding a product is a data change plus a redeploy: no `core` or `kit` release, no new dependency. A self-hoster loads only the products they run | Type safety in the auth server becomes strings checked by a validator at start up and by tests. A product change still needs an auth redeploy |
+| D50 | Resource names are free, not prefixed by the app id. Two manifests declaring the same resource, an app redeclaring Bouncer's own (`billing`, `usage`), or any declaring a Better Auth organization statement (`ac`, `organization`, `member`, `invitation`, `team`, `apiKey`) fail start up | Keeps scopes short (`textures:read`, not `paparazzi-textures:read`). A clash is a deployment error, never a silent override | Two products wanting `files` must pick distinct names |
+| D51 | Manifests may grant to `owner`, `admin` and `member` only, including owner and admin without a separate deployer sign-off | The deployer accepts a manifest by copying it; the copy is the acceptance | A careless copy grants broadly. Unknown role names are an error |
+| D52 | No deployer overrides of a product's suggested grants yet | Nothing needs them; overrides add a second file to keep consistent | Revisit when a deployment must narrow a product's grants without editing its file |
+| D53 | The manifest loader lands before Paparazzi's permissions and before the first release. PR 17's `textures` in `core` is dropped in favour of `paparazzi.json`; of PR 17 only the `prepack` scripts stay, and its tarball guide is dropped | `core` 0.1.0 should ship the format, not product names | Paparazzi's own repo switches its plan to "add `paparazzi.json` to Bouncer's auth config" |
 
 ## 5. Architecture
 
@@ -156,9 +210,9 @@ are validated by calling auth.
 
 ## 6. Stack per workspace
 
-Versions are the ones listed in `docs/TECH_STACK.md` section 3. The lockfile fixes exact
-versions; `package.json` may use ranges, except Better Auth and its plugins, which share
-one exact version (TECH_STACK 8.1).
+Versions are the ones listed in `docs/TECH_STACK.md` section 3. Version policy: caret
+ranges plus the lockfile; exact pins only for a hold recorded in `docs/DECISIONS.md`
+(TECH_STACK 8.1).
 
 | Concern         | `core`, `kit` (libraries)                                   | `auth-server`, `demo-app` (Void apps)                         |
 | --------------- | ----------------------------------------------------------- | ------------------------------------------------------------- |
@@ -192,7 +246,7 @@ bouncer/
   apps/
     auth-server/         provider template, standard Void layout (TECH_STACK 4),
                          dev port 5180: void.config.ts vite.config.ts env.ts auth.ts
-                         db/ routes/ pages/ server/services/ test/ scripts/
+                         db/ routes/ pages/ permissions/ server/services/ test/ scripts/
     demo-app/            example app using the kit, standard Void layout, no db/,
                          dev port 5181
   docs/
@@ -217,8 +271,13 @@ Vocabulary:
 core:
 
 - Types: `Principal`, `CredentialKind`, error codes.
-- Permission catalog: resources mapped to allowed actions.
-- Role map: role name to permissions.
+- Permission manifest format: the `PermissionManifest` type with a strict `parseManifest`
+  (unknown fields, unknown roles, grants outside a manifest's own resources and reserved
+  names are errors) and `buildVocabulary`, which merges Bouncer's own manifest with the
+  accepted apps and rejects clashes. `manifest.schema.json` documents the file format.
+  The catalog helpers (`isCatalogPermission`, `permissionsForRoles`, `fromStatements`)
+  take the merged `Vocabulary`. `core` names no product: `billing` and `usage` live in the
+  auth server's built-in `bouncer.json`, not here.
 - Constants: header names, claim names (`roles`, `groups`, `entitlements` per RFC 9068).
 - No runtime dependencies.
 
@@ -239,8 +298,13 @@ auth-server (template):
 
 - A Void native app using the auth module (TECH_STACK 8.1): `auth.ts` with
   `defineAuth`, spreading `defaults` explicitly.
-- Better Auth plugins: JWT, OAuth provider, API key, organization (access control from
-  `core`). Plugin tables must appear in `void db generate` output.
+- Better Auth plugins: JWT, OAuth provider, API key, organization (access control built
+  from the loaded vocabulary). Plugin tables must appear in `void db generate` output.
+- A `permissions/` folder holding one JSON manifest per accepted product plus Bouncer's own
+  (`bouncer.json`); `server/permissions.ts` imports them (bundled at build time) and fails
+  closed on any problem. An `AUTH_OAUTH_RESOURCES` entry of the form `appid=origin` gives
+  that audience the app's scopes as its allowlist. The consent and keys pages show each
+  scope's description from the manifests.
 - Login, consent, and an account page to create, list and revoke API keys, as Svelte
   pages with server loaders and actions.
 - All business logic in `server/services/*`. Routes and pages are thin wrappers.
@@ -326,7 +390,12 @@ and revoked by the organization's owners and admins.
 - Machine token: scopes assigned by an admin.
 
 Scopes are written as `resource:action` (for example `files:read`), so mapping to
-permissions is trivial.
+permissions is trivial. Every `resource:action` in the deployment's merged vocabulary is a
+scope and a key permission. An audience named as `appid=origin` in `AUTH_OAUTH_RESOURCES`
+carries that app's scopes as its allowlist (Better Auth `allowedScopes`), so a token minted
+for one app cannot carry another app's permissions; a request narrowed to nothing fails
+with `invalid_scope`. The consent and keys pages show each scope's description, from the
+manifests.
 
 Staleness policy: sessions and keys are validated live. The kit may cache per isolate,
 default off. Access tokens are short-lived. Session cookie caching is disabled in auth
@@ -344,8 +413,10 @@ so a logged-out user cannot pass.
 - The OAuth provider never fetches its own URL (checked 2026-11-13), so `auth-server`
   needs no `global_fetch_strictly_public` (TECH_STACK trap 9.1).
 - Apps that accept access tokens are listed in `AUTH_OAUTH_RESOURCES`. Each is an OAuth
-  `resource` and the `aud` of its tokens, and must equal the app's kit `audience`.
-  Clients must name a resource; tokens without one are opaque and the kit refuses them.
+  `resource` and the `aud` of its tokens, and must equal the app's kit `audience`. An
+  entry may be `appid=origin` to give that audience the app's manifest scopes as its
+  allowlist (D49); bare origins keep no allowlist. Clients must name a resource; tokens
+  without one are opaque and the kit refuses them.
 - Routes that need the auth instance itself go through one wrapper around
   `c.get("__voidAuth")` (void#661).
 - Domains (D15): M0 runs on `workers.dev`. From M1, both apps run on subdomains of the
@@ -398,8 +469,10 @@ so a logged-out user cannot pass.
   every workspace.
 - CI also starts `auth-server` and `demo-app` locally and runs the demo-app smoke
   scripts against them (D11). These scripts must not call real third-party services.
-- Release tooling: Changesets with a fixed version group (preference, not a
-  requirement). Publishing runs in CI with an npm token for `@kiffcollective`.
+- Publishing runs in CI by npm trusted publishing, with provenance and no npm token. A
+  pushed `v*` tag builds the packages, and a reviewer approves the `npm` GitHub
+  environment before they are published. Versions are bumped by hand; no Changesets for
+  now. Steps: `docs/guides/releasing.md`.
 
 ## 15. Milestones and later work
 
@@ -412,6 +485,7 @@ Milestones M0 to M5 live in `docs/roadmap/v1.md`. Later work, not v1:
   sign-in methods per user is the simplest recovery story for a lost method, though not
   for an auth server outage.
 - A stable `1.0.0` API.
+- Usage and billing (section 18), planned in `docs/roadmap/usage.md`.
 
 ## 16. Open questions and unverified claims
 
@@ -550,3 +624,167 @@ Answered by the operator 2026-11-21:
 4. Start with an allowlist of Mastodon instances and IndieAuth domains (D28).
 5. D8 now tracks Better Auth's latest stable release, so Bouncer is no longer held to
    Void's copy.
+
+## 18. Usage and billing (planned)
+
+Status: accepted by the operator 2026-12-09 (D29 to D39). Not in v1. U1 is built
+(`apps/billing-server` with the `manual` provider and `bouncer-kit/usage`), not deployed;
+choices made while building are in `docs/DECISIONS.md`. Milestones in `docs/roadmap/usage.md`; research, provider comparison
+and per-app examples in `docs/research/quotas-and-billing.md`. Nothing here changes
+`verify()`, `can()`, `Principal` or the credential formats.
+
+**No payment provider is selected.** The plan is provider agnostic. Polar, Stripe
+Billing, Stripe Managed Payments, Paddle and others are candidates in the research, not
+choices. Choosing one is an open operator decision, taken before milestone U3.
+
+### Who owns what
+
+```
+ app (Hoard, Paparazzi, ...)                  provider adapter (manual first; real one open)
+   | kit usage client: check, reserve,          ^  checkout, portal, usage export
+   | commit, release, record                    |  signed webhooks
+   v  (Bearer machine token, scope usage:write) |
+ billing server (Void app, own D1) -------------+
+   plans, allowances, balances, reservations,
+   usage ledger, outbox, webhook inbox
+   | verifies tokens with the kit like any app (D4)
+   v
+ auth server (unchanged)
+```
+
+- Bouncer owns plans, allowances per organization, the usage ledger, and the decision
+  "allowed or not" (D30, D32). It never waits on a provider to decide.
+- An adapter owns customers, checkout, the customer portal, invoices, refunds and tax (if
+  the provider is a merchant of record), turns provider webhooks into a few normalized
+  events, and accepts usage exports idempotently.
+- A provider never grants roles or permissions, only plans and allowances. This carries
+  D17's rule over to payment providers.
+
+### Limit kinds (D29)
+
+| Kind | Check | Example |
+| ---- | ----- | ------- |
+| Hard quota on a level (gauge) | current level + request <= cap; the level also goes down | Hoard stored bytes, repos |
+| Hard quota on a count per period | count in period + request <= cap | posts a month |
+| Prepaid credits | reserve before work, commit actual after, release on failure; never recorded after the fact | Paparazzi sandbox seconds |
+| Metered usage (postpaid) | record only; an optional spending cap makes it a quota | hosted posts, billed in arrears |
+
+### Interfaces (shapes, not final)
+
+- `core`: types and constants only (`MeterKind`, `UsageDecision`, error codes
+  `quota_exceeded` and `insufficient_credits`, D36). The permissions `billing:read` and
+  `billing:manage` for organization owners and admins, and the machine scope `usage:write`
+  the operator assigns to each app's client, are in the auth server's built-in
+  `bouncer.json` (D49).
+- Billing server HTTP: `GET /v1/subjects/:orgId/allowances`, `POST /v1/check`,
+  `POST /v1/reservations` with `/commit` and `/release`, `POST /v1/events` (batch,
+  `{ inserted, duplicates, rejected: [{ id, error }] }`), `PUT /v1/gauges/:orgId/:meter` (absolute level),
+  `POST /v1/webhooks/:provider`.
+- Kit entry point `@kiffcollective/bouncer-kit/usage` (D38): `check`, `reserve`,
+  `commit`, `release`, `record`, plain `fetch` with an optional service binding.
+- Adapter: `ensureCustomer`, `checkoutUrl`, `portalUrl`, `exportUsage` (idempotent),
+  `parseWebhook` (verifies the signature), `fetchSubscription` (for reconciliation).
+
+### Rules
+
+- Least privilege for apps: a machine client reads and writes only its own app's meters,
+  the ones named `<app>.<what>`. The operator registers each client id to an app on the
+  billing server; an unregistered client gets nothing, and removing it cuts it off at
+  once. A client sees an organization's plan only when it can see a meter there.
+- Trust assumption: a registered client may act for any organization on its own app's
+  meters. A machine token belongs to no organization, an app serves many, and nothing
+  Bouncer holds says which organizations use which app. A leaked app secret therefore
+  affects that app's meters for every organization, and nothing else.
+- Every usage write carries an idempotency key the app already has (job id, delivery
+  id, object id). The ledger has a unique index on (client, meter, key); repeating a write
+  returns the first result, and a different write under a used key is reported as a
+  conflict. Provider export keys include all three. Events are never edited; corrections
+  are operator adjustments with a reason.
+- `POST /v1/events` records at most what the app is allowed to record; some events may be
+  refused (meter not allowed, unknown meter, gauge, credits). The response includes a
+  `rejected` array with `{ id, error }` for each refused event. The overall HTTP status is
+  200 and `ok: true` from the kit, even when some events are refused. An app that does not
+  check `rejected` will under-count without noticing, so callers must check it.
+- Reservations: one conditional write that succeeds only if enough balance is left, with a
+  TTL. A cron releases expired reservations.
+- Debt is bounded. A commit records at most the reservation plus 10%, so an
+  under-estimate can leave a small overdraft (simplicity over strictness, flagged). A
+  commit after expiry also records at most what is still available, so it never creates
+  debt; work that outlived its TTL may go partly uncharged. Credits are only spent
+  through reservations: `POST /v1/events` refuses credits meters.
+- A gauge measurement more than 5 minutes ahead of the server's clock is refused, and a
+  smaller lead counts as now.
+- Webhooks: verify, store in an inbox keyed by the provider's event id, answer 2xx, then
+  process. Each webhook is a nudge to fetch current state, so order and duplicates do not
+  matter. A daily reconcile catches lost webhooks.
+- Outages (D37): provider down means no checkout and usage waits in the D1 outbox
+  (Void queues have no dead-letter queue, TECH_STACK trap 9); billing server down means
+  the kit returns `billing_unavailable`, expensive meters fail closed.
+- Allowances are never cached in tokens (D35). Apps' MCP tools return refusals as tool
+  errors with a plain message and an upgrade link; spending actions stay out of MCP.
+
+### Apps
+
+- Paparazzi: credits for sandbox seconds, reserved at job submit with the job id as the
+  key, committed by the queue consumer; a concurrency cap and retention per plan. Needs
+  Paparazzi on the kit, or at least on machine tokens.
+- Hoard: gauges for stored LFS bytes and repos per namespace, reserved in the LFS batch
+  handler and corrected by a nightly R2 count. Needs Hoard on the kit and a namespace to
+  organization mapping first. Whether forks and `.trash/` count is Hoard's decision.
+- Postarella: out of scope. It is single-tenant and lists billing as a non-goal; usage
+  billing would only apply to a hosted copy, which is Postarella's decision.
+
+### Open items (later, not now)
+
+- Choosing the real payment provider, and whether it must be a merchant of record.
+- Tax and legal questions, to handle with an accountant or adviser before any money
+  moves: VAT registration abroad and whether a merchant of record removes it; who is the
+  seller on the invoice; refund and consumer rights terms; the provider's acceptable use
+  rules for each product. None of these is settled here.
+- (Settled in U1: Void 1.12.2 supports app-defined Durable Objects, so D39's upgrade
+  path exists. See `docs/DECISIONS.md`.)
+
+## 19. Metrics (planned)
+
+Status: accepted by the operator 2026-12-09 as planning only (D40 to D48). Not in v1.
+Nothing is built. Milestones in `docs/roadmap/metrics.md`; research, candidate comparison
+(Sundo, Traks, Cloudflare products), code shapes and per-app events in
+`docs/research/analytics-and-metrics.md`. Nothing here changes `verify()`, `can()`,
+`Principal`, the credential formats or the usage ledger.
+
+### Three kinds of numbers
+
+| | Product analytics | Operational metrics | Billing usage (section 18) |
+| --- | --- | --- | --- |
+| Question | How is it used? | Is it healthy? | What does this organization owe or have left? |
+| Subject | Nobody (aggregate) | The deployment | The organization (D32) |
+| Accuracy | Sampling and loss are fine | Approximate is fine | Exact, idempotent, never sampled |
+| Store | Analytics Engine or a web tool | Workers Logs, Analytics Engine | Billing server D1 |
+| Optional | Yes, deployer and user | Deployer's choice, own account | Required wherever billing is on |
+
+### Package shape (not final)
+
+- `MetricsSink { enabled; record(event); flush() }`. `record` never throws and never
+  awaits; `flush` runs through `ctx.waitUntil`.
+- `createMetrics(env, catalog, { consent })` returns `noopSink` unless `KIFF_METRICS`
+  names a provider and its resource exists. A provider without its resource returns a
+  disabled sink and reports it on the app's health route; it never crashes the app.
+- Sinks: `console`, `analytics-engine` (binding `METRICS`), later `plausible` (endpoint
+  `KIFF_METRICS_ENDPOINT`, covers Traks and Plausible).
+- Each app declares a catalog of events with allowlisted props. No free text, user ids,
+  emails, IPs, file names or content.
+
+### Rules
+
+- No KIFF default endpoint exists in the code. Every sink writes to the deployer's own
+  account or to an endpoint the deployer typed in (D40).
+- No Analytics Engine binding in any committed default config: a binding fails deploys on
+  accounts without Analytics Engine enabled (code 10089). Apps check this in CI.
+- Every app's test suite runs with metrics off and outbound fetch blocked.
+
+### Open items (later, not now)
+
+- Legal points to confirm with an adviser (TODO): consent for cookieless trackers and for
+  a daily rotating IP and user agent hash; privacy notices for KIFF-run services; data
+  processing terms with Cloudflare; browser store rules if an extension ever collected data.
+- The package name.
