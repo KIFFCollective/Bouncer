@@ -487,3 +487,17 @@ section 4.
     `invalid_scope`. A permissions test pins `RESERVED_RESOURCES` against Better Auth's
     organization `defaultStatements`, so an upgrade that adds a statement cannot let a
     manifest shadow it.
+- 2026-12-10: npm release (the release half of PR 18, approved by the operator). Version
+  `0.1.0`. `.github/workflows/release.yml` publishes on a `v*` tag by npm trusted
+  publishing with provenance, behind the `npm` GitHub environment with a required
+  reviewer; no npm token; no Changesets; `prepack` stays. `0.1.0` is stage published
+  from the operator's machine, the one exception to "never publish from a local machine",
+  and so has no provenance. Checked on docs.npmjs.com: trusted publishing needs npm
+  11.5.1 and Node 22.14.0 or later, `id-token: write` and a GitHub hosted runner;
+  staging needs npm 11.15.0 and can create a new package (public placeholder
+  `0.0.0-stage`); `npm trust` needs the package to exist; `npm publish` must be
+  allowed explicitly on the trusted publisher; a new publisher expires after 2 days
+  unused. The workflow builds in a job without `id-token` and publishes the pnpm-built
+  tarballs from a second job that runs no repository code. Actions are pinned by commit
+  in all workflows. Not verified until the first CI release: provenance on
+  `npm publish <tarball>`.

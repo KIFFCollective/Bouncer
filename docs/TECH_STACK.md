@@ -335,7 +335,9 @@ Use for TypeScript packages that are imported by apps rather than deployed.
   build step. For publishing, `publishConfig` swaps `exports` to built JavaScript and
   `.d.ts` files in `dist/` (pnpm applies `publishConfig` on pack and publish). Public
   scoped packages also need `access: "public"`. KIFF's npm scope is `@kiffcollective`.
-  Publish from CI only.
+  Publish from CI only, by npm trusted publishing (no token), with `repository` in each
+  `package.json`. The first version of a new package is the one exception: the operator
+  stage publishes it by hand.
 - Build with `vp pack`, configured in `vite.config.ts` as
   `pack: { entry: ["src/index.ts"], dts: true }`. It bundles to `dist/index.mjs` and
   `dist/index.d.mts`, so explicit `.ts` imports disappear, and workspace dependencies

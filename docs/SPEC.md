@@ -469,8 +469,10 @@ so a logged-out user cannot pass.
   every workspace.
 - CI also starts `auth-server` and `demo-app` locally and runs the demo-app smoke
   scripts against them (D11). These scripts must not call real third-party services.
-- Release tooling: Changesets with a fixed version group (preference, not a
-  requirement). Publishing runs in CI with an npm token for `@kiffcollective`.
+- Publishing runs in CI by npm trusted publishing, with provenance and no npm token. A
+  pushed `v*` tag builds the packages, and a reviewer approves the `npm` GitHub
+  environment before they are published. Versions are bumped by hand; no Changesets for
+  now. Steps: `docs/guides/releasing.md`.
 
 ## 15. Milestones and later work
 
