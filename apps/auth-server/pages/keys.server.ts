@@ -4,6 +4,7 @@ import { z } from "zod";
 import { MAX_KEY_DAYS } from "../server/api-key-config.ts";
 import { withFormErrors } from "../server/page-helpers.ts";
 import { canManageOrgKeys, grantablePermissions } from "../server/key-rules.ts";
+import { vocabulary } from "../server/permissions.ts";
 import { listKeys, revokeKey } from "../server/services/api-keys.ts";
 import { recentAudit } from "../server/services/audit.ts";
 import { listMemberships } from "../server/services/principal.ts";
@@ -35,7 +36,15 @@ export const loader = defineHandler(async (c) => {
     listKeys(auth, headers, managed),
     recentAudit(user.id, managed),
   ]);
-  return { orgs, ...keys, activity, maxKeyDays: MAX_KEY_DAYS };
+  // Each permission's one-line description, from the manifests (D49), so a person grants
+  // keys with human text instead of bare scopes.
+  return {
+    orgs,
+    ...keys,
+    activity,
+    maxKeyDays: MAX_KEY_DAYS,
+    descriptions: vocabulary.descriptions,
+  };
 });
 
 export const actions = {

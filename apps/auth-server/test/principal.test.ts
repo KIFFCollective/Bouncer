@@ -44,7 +44,7 @@ describe("sessionPrincipal", () => {
       ownerUserId: null,
       orgId: "org-b",
       roles: ["member"],
-      permissions: ["demo:read"],
+      permissions: ["demo:read", "textures:convert", "textures:read"],
     });
   });
 

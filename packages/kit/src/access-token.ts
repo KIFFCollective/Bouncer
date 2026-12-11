@@ -3,7 +3,7 @@ import {
   Claim,
   ErrorCode,
   intersectPermissions,
-  isCatalogPermission,
+  isPermission,
   JWKS_PATH,
   type Permission,
   type Principal,
@@ -55,7 +55,9 @@ export function createAccessTokenVerifier(
  * the signature, issuer and audience have been checked (SPEC 9, rule 4).
  * - Machine token (`bouncer_machine`): acts as its client, with its admin-assigned scopes.
  * - User token: its scopes narrowed to the role permissions in `entitlements`.
- * Scopes outside the catalog (such as `openid`) are not permissions and are dropped.
+ * Scopes that are not permissions (such as `openid`) are dropped. The vocabulary itself is
+ * the auth server's concern now (D49): the kit checks the `resource:action` format only,
+ * because each deployment loads different manifests.
  */
 export function tokenPrincipal(payload: JWTPayload): Principal | null {
   const sub = payload.sub;
@@ -113,7 +115,7 @@ function isTokenFault(error: unknown): boolean {
 }
 
 function catalogPermissions(values: readonly string[]): Permission[] {
-  return [...new Set(values.filter(isCatalogPermission) as Permission[])].sort();
+  return [...new Set(values.filter(isPermission))].sort();
 }
 
 function stringArray(value: unknown): string[] {

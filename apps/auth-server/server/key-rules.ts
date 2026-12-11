@@ -11,6 +11,7 @@ import {
 } from "@kiffcollective/bouncer-core";
 import { ORG_KEYS, USER_KEYS } from "./api-key-config.ts";
 import { type Membership, parseRoles } from "./services/principal.ts";
+import { vocabulary } from "./permissions.ts";
 
 export type KeyOwner = "user" | "org";
 
@@ -57,12 +58,12 @@ export function keyOrgId(
 }
 
 export function keyPermissions(key: Pick<KeyRecord, "permissions">): Permission[] {
-  return fromStatements(parseJson(key.permissions));
+  return fromStatements(vocabulary, parseJson(key.permissions));
 }
 
 /** The permissions a member may put on a key: their own, from their role (SPEC 10). */
 export function grantablePermissions(membership: Membership | null): Permission[] {
-  return membership === null ? [] : permissionsForRoles(parseRoles(membership.role));
+  return membership === null ? [] : permissionsForRoles(vocabulary, parseRoles(membership.role));
 }
 
 export function canManageOrgKeys(membership: Membership | null): boolean {
@@ -112,7 +113,7 @@ export function keyPrincipal(
     ownerUserId: context.owner.id,
     orgId: membership === null ? null : orgId,
     roles,
-    permissions: intersectPermissions(permissions, permissionsForRoles(roles)),
+    permissions: intersectPermissions(permissions, permissionsForRoles(vocabulary, roles)),
   };
 }
 

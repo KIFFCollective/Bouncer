@@ -3,6 +3,7 @@
 
 import { Claim, type Permission, permissionsForRoles } from "@kiffcollective/bouncer-core";
 import { chooseMembership, type Membership, parseRoles } from "./services/principal.ts";
+import { vocabulary } from "./permissions.ts";
 
 /**
  * Claims for a token issued to a person. `entitlements` (RFC 9068) holds the permissions
@@ -17,7 +18,7 @@ export function userTokenClaims(
 ): Record<string, unknown> {
   const membership = chooseMembership(activeOrganizationId, memberships);
   const roles = membership === null ? [] : parseRoles(membership.role);
-  const entitlements: Permission[] = permissionsForRoles(roles);
+  const entitlements: Permission[] = permissionsForRoles(vocabulary, roles);
   return {
     [Claim.name]: user.name.trim() === "" ? null : user.name,
     [Claim.orgId]: membership?.organizationId ?? null,

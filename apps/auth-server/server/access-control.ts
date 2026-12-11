@@ -1,13 +1,8 @@
-// Organization roles for Better Auth, built from `core`'s catalog and role map (SPEC D3),
-// so Better Auth's `hasPermission` and the kit's `can()` agree. Better Auth's own
-// organization-management statements stay as its defaults.
+// Organization roles for Better Auth, built from this deployment's merged vocabulary
+// (D3 as amended by D49, SPEC D3), so Better Auth's `hasPermission` and the kit's `can()`
+// agree. Better Auth's own organization-management statements stay as its defaults.
 
-import {
-  type Permission,
-  permissionCatalog,
-  rolePermissions,
-  toStatements,
-} from "@kiffcollective/bouncer-core";
+import { toStatements } from "@kiffcollective/bouncer-core";
 import { createAccessControl } from "better-auth/plugins/access";
 import {
   adminAc,
@@ -15,6 +10,7 @@ import {
   memberAc,
   ownerAc,
 } from "better-auth/plugins/organization/access";
+import { vocabulary } from "./permissions.ts";
 
 /** Managing organization-owned API keys. The API key plugin checks these through roles. */
 const apiKeyActions = ["create", "read", "update", "delete"];
@@ -22,13 +18,13 @@ const apiKeyActions = ["create", "read", "update", "delete"];
 export const statements = {
   ...defaultStatements,
   apiKey: apiKeyActions,
-  ...permissionCatalog,
+  ...vocabulary.catalog,
 };
 
 export const ac = createAccessControl(statements);
 
 function appStatements(role: string): Record<string, string[]> {
-  const permissions: readonly Permission[] = rolePermissions[role] ?? [];
+  const permissions = vocabulary.rolePermissions[role] ?? [];
   return toStatements(permissions);
 }
 

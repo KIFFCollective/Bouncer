@@ -1,7 +1,11 @@
 import { defineHandler } from "void";
 import { getUser } from "void/auth";
 import { z } from "zod";
-import { canCreateOrganization, readAuthSettings } from "../../server/auth-settings.ts";
+import {
+  canCreateOrganization,
+  oauthAudiences,
+  readAuthSettings,
+} from "../../server/auth-settings.ts";
 import { isSameOrigin } from "../../server/same-origin.ts";
 import { AccountError } from "../../server/services/accounts.ts";
 import { createClient } from "../../server/services/oauth.ts";
@@ -32,7 +36,7 @@ export const POST = defineHandler(async (c) => {
     const created = await createClient(
       getAuth(c),
       c.req.raw.headers,
-      settings.oauthResources,
+      oauthAudiences(settings),
       parsed.data,
     );
     return c.json(created, 201);

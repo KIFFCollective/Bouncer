@@ -4,7 +4,8 @@
   "description": "Shared types, permission vocabulary and constants for Bouncer auth.",
   "license": "MIT",
   "files": [
-    "dist"
+    "dist",
+    "manifest.schema.json"
   ],
   "type": "module",
   "sideEffects": false,
@@ -24,6 +25,7 @@
     "build": "vp pack",
     "check": "vp check",
     "fix": "vp check --fix",
+    "prepack": "pnpm run build",
     "test": "vp test run"
   },
   "devDependencies": {

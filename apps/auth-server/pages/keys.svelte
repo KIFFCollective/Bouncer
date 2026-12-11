@@ -2,7 +2,7 @@
   import { action } from "@void/svelte";
   import type { Props } from "./keys.server";
 
-  let { orgs, userKeys, orgKeys, activity, maxKeyDays }: Props = $props();
+  let { orgs, userKeys, orgKeys, activity, maxKeyDays, descriptions }: Props = $props();
 
   type Owner = "user" | "org";
 
@@ -129,6 +129,7 @@
             <label>
               <input type="checkbox" value={permission} bind:group={chosen} />
               <code>{permission}</code>
+              {#if descriptions[permission]}<small>{descriptions[permission]}</small>{/if}
             </label>
           {/each}
         </fieldset>

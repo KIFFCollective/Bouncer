@@ -3,6 +3,18 @@
 
 export type SignUpMode = "invite" | "open";
 
+/** One audience this server mints tokens for (SPEC 11). */
+export interface OAuthResourceSetting {
+  /**
+   * App id naming one of the loaded permission manifests, when the entry has the form
+   * `app=origin` (D49). The audience then carries the app's own scopes as its allowlist.
+   * Null for a bare origin entry.
+   */
+  readonly app: string | null;
+  /** The app's origin: the OAuth `resource` and the `aud` of tokens issued for it. */
+  readonly origin: string;
+}
+
 export interface AuthSettings {
   /** Parent domain for the shared session cookie, for example `kiff.website`. Null in local dev. */
   readonly cookieDomain: string | null;
@@ -15,10 +27,10 @@ export interface AuthSettings {
    */
   readonly setupToken: string | null;
   /**
-   * Apps that accept access tokens, as origins. Each is an OAuth `resource` and the `aud`
-   * of tokens issued for it (SPEC 9, rule 3).
+   * The apps that accept access tokens, as origins, each optionally prefixed `appid=`
+   * (SPEC 9, rule 3). The plain origin form keeps working: it carries no scope allowlist.
    */
-  readonly oauthResources: readonly string[];
+  readonly oauthResources: readonly OAuthResourceSetting[];
 }
 
 /** Long enough that guessing is hopeless; `openssl rand -base64 32` gives 44 characters. */
@@ -31,7 +43,11 @@ export class AuthSettingsError extends Error {
 // A bare hostname with at least one dot: no scheme, port, path or leading dot.
 const HOSTNAME = /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 
-/** Reads and checks settings once per request. A bad value throws, so the server fails closed. */
+// The same shape as a permission part: a lowercase slug such as "demo" or "paparazzi".
+const APP_ID = /^[a-z][a-z0-9_-]*$/;
+
+/**
+ * Reads and checks settings once per request. A bad value throws, so the server fails closed. */
 export function readAuthSettings(env: Record<string, unknown>): AuthSettings {
   return {
     cookieDomain: readCookieDomain(env.AUTH_COOKIE_DOMAIN),
@@ -42,33 +58,49 @@ export function readAuthSettings(env: Record<string, unknown>): AuthSettings {
   };
 }
 
+/** The audience origins, for pages that list where tokens are accepted. */
+export function oauthAudiences(settings: AuthSettings): string[] {
+  return settings.oauthResources.map((entry) => entry.origin);
+}
+
 /**
  * Bare origins only, so an app's audience is unambiguous. `http` only for localhost, the
- * same rule the OAuth provider applies to redirect URIs.
+ * same rule the OAuth provider applies to redirect URIs. An entry may name the app whose
+ * manifest the audience belongs to, as `appid=origin`; the app id is a lowercase slug
+ * (checked against the loaded manifests in oauth-config.ts).
  */
-function readOAuthResources(value: unknown): string[] {
+function readOAuthResources(value: unknown): OAuthResourceSetting[] {
   const list = readOptionalString(value);
   if (list === null) return [];
-  const result: string[] = [];
+  const result: OAuthResourceSetting[] = [];
   for (const item of list.split(",")) {
     const entry = item.trim();
     if (entry === "") continue;
+    const equals = entry.indexOf("=");
+    const app = equals < 0 ? null : entry.slice(0, equals);
+    const origin = equals < 0 ? entry : entry.slice(equals + 1);
+    if (app !== null && !APP_ID.test(app)) {
+      throw new AuthSettingsError(
+        `AUTH_OAUTH_RESOURCES app ids must be lowercase slugs such as "demo", got "${app}"`,
+      );
+    }
     let url: URL;
     try {
-      url = new URL(entry);
+      url = new URL(origin);
     } catch {
       throw new AuthSettingsError(`AUTH_OAUTH_RESOURCES entries must be origins, got "${entry}"`);
     }
     const local = url.hostname === "localhost" || url.hostname === "127.0.0.1";
     if (
-      url.origin !== entry ||
+      url.origin !== origin ||
       (url.protocol !== "https:" && !(local && url.protocol === "http:"))
     ) {
       throw new AuthSettingsError(
-        `AUTH_OAUTH_RESOURCES entries must be https origins with no path, got "${entry}"`,
+        `AUTH_OAUTH_RESOURCES entries must be https origins with no path, got "${origin}"`,
       );
     }
-    if (!result.includes(entry)) result.push(entry);
+    // The same origin twice would make the audience ambiguous, so the first entry wins.
+    if (!result.some((existing) => existing.origin === origin)) result.push({ app, origin });
   }
   return result;
 }

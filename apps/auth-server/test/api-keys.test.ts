@@ -58,6 +58,8 @@ describe("who may grant what", () => {
   it("grants only the member's own role permissions", () => {
     expect(grantablePermissions({ organizationId: "org-a", role: "member" })).toEqual([
       "demo:read",
+      "textures:convert",
+      "textures:read",
     ]);
     expect(grantablePermissions(null)).toEqual([]);
   });

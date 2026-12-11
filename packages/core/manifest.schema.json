@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://unpkg.com/@kiffcollective/bouncer-core/manifest.schema.json",
+  "title": "Bouncer permission manifest",
+  "description": "A product's permission manifest (bouncer.permissions.json). The auth server deployment loads the copies it accepts. Parsing is strict: unknown fields are errors. Two schemas cannot check: grants must only name the manifest's own resources, and resource names must not clash across manifests or with Bouncer's own (billing, usage). The auth server checks both when it loads the files.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["app", "name", "resources", "roles"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "app": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_-]*$",
+      "description": "App id, unique across the manifests one deployment accepts. 'bouncer' is Bouncer's own built-in manifest."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Human name, shown on the auth server's pages."
+    },
+    "resources": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": { "pattern": "^[a-z][a-z0-9_-]*$" },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["description", "actions"],
+        "properties": {
+          "description": { "type": "string", "minLength": 1 },
+          "actions": {
+            "type": "object",
+            "minProperties": 1,
+            "propertyNames": { "pattern": "^[a-z][a-z0-9_-]*$" },
+            "additionalProperties": { "type": "string", "minLength": 1 }
+          }
+        }
+      }
+    },
+    "roles": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Grants to Bouncer's organization roles. Only permissions this manifest declares; unknown roles are errors.",
+      "properties": {
+        "owner": { "$ref": "#/$defs/permissions" },
+        "admin": { "$ref": "#/$defs/permissions" },
+        "member": { "$ref": "#/$defs/permissions" }
+      }
+    }
+  },
+  "$defs": {
+    "permissions": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^[a-z][a-z0-9_-]*:[a-z][a-z0-9_-]*$" },
+      "uniqueItems": true
+    }
+  }
+}

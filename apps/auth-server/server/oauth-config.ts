@@ -5,20 +5,52 @@
 // - Its only outbound fetch is back-channel logout, which is not configured, so the
 //   server never fetches its own URL and needs no `global_fetch_strictly_public`.
 
-import { permissionCatalog } from "@kiffcollective/bouncer-core";
 import type { oauthProvider } from "@better-auth/oauth-provider";
-import { type AuthSettings, canCreateOrganization } from "./auth-settings.ts";
+import type { PermissionManifest } from "@kiffcollective/bouncer-core";
+import { type AuthSettings, AuthSettingsError, canCreateOrganization } from "./auth-settings.ts";
+import { manifestFor, vocabulary } from "./permissions.ts";
 import type { Membership } from "./services/principal.ts";
 import { machineTokenClaims, userTokenClaims } from "./token-claims.ts";
 
 type OAuthProviderOptions = Parameters<typeof oauthProvider>[0];
 
-/** Every `resource:action` in the catalog is also an OAuth scope (SPEC 10). */
-export const APP_SCOPES: string[] = Object.entries(permissionCatalog).flatMap(
-  ([resource, actions]) => actions.map((action) => `${resource}:${action}`),
-);
+/** Every `resource:action` in the merged vocabulary is also an OAuth scope (SPEC 10). */
+export const APP_SCOPES: string[] = [...vocabulary.permissions];
 
 export const OIDC_SCOPES = ["openid", "profile", "email", "offline_access"];
+
+/** One app's scopes: the permissions its own manifest declares, sorted. */
+function appScopes(manifest: PermissionManifest): string[] {
+  return Object.entries(manifest.resources)
+    .flatMap(([resource, declaration]) =>
+      Object.keys(declaration.actions).map((action) => `${resource}:${action}`),
+    )
+    .sort();
+}
+
+/**
+ * The audiences this server mints tokens for. An entry that names an app id also gives the
+ * audience that app's scopes plus the OIDC scopes as its `allowedScopes`, so a token minted
+ * for one app cannot carry another app's permissions: Better Auth narrows a request to the
+ * intersection with each requested resource's list and refuses one left with nothing
+ * (`invalid_scope`, checked in the plugin's source, DECISIONS 2026-12-10). A bare origin
+ * entry carries no list, exactly as before. Seeding is insertOnly (the plugin's default),
+ * so a row that already exists keeps its old empty list until it is re-created.
+ */
+export function oauthResourceInputs(
+  settings: AuthSettings,
+): Array<string | { identifier: string; allowedScopes: string[] }> {
+  return settings.oauthResources.map(({ app, origin }) => {
+    if (app === null) return origin;
+    const manifest = manifestFor(app);
+    if (manifest === null) {
+      throw new AuthSettingsError(
+        `AUTH_OAUTH_RESOURCES names app "${app}", but no manifest in permissions/ declares it`,
+      );
+    }
+    return { identifier: origin, allowedScopes: [...OIDC_SCOPES, ...appScopes(manifest)] };
+  });
+}
 
 /** Access tokens live 15 minutes: their claims cannot change until they expire (D5). */
 export const ACCESS_TOKEN_SECONDS = 15 * 60;
@@ -41,7 +73,7 @@ export function oauthProviderOptions(settings: AuthSettings): OAuthProviderOptio
     loginPage: "/login",
     consentPage: "/consent",
     scopes: [...OIDC_SCOPES, ...APP_SCOPES],
-    resources: [...settings.oauthResources],
+    resources: oauthResourceInputs(settings),
     accessTokenExpiresIn: ACCESS_TOKEN_SECONDS,
     m2mAccessTokenExpiresIn: ACCESS_TOKEN_SECONDS,
     allowDynamicClientRegistration: false,

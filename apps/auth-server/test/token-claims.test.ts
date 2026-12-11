@@ -11,7 +11,7 @@ describe("userTokenClaims", () => {
       name: "Ada",
       org_id: "org-b",
       roles: ["member"],
-      entitlements: ["demo:read"],
+      entitlements: ["demo:read", "textures:convert", "textures:read"],
     });
   });
 
@@ -33,12 +33,14 @@ describe("machineTokenClaims", () => {
 });
 
 describe("APP_SCOPES", () => {
-  it("lists every catalog permission as a scope", () => {
+  it("lists every vocabulary permission as a scope", () => {
     expect(APP_SCOPES).toEqual([
+      "billing:manage",
+      "billing:read",
       "demo:read",
       "demo:write",
-      "billing:read",
-      "billing:manage",
+      "textures:convert",
+      "textures:read",
       "usage:write",
     ]);
   });

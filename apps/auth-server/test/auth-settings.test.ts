@@ -29,21 +29,34 @@ describe("readAuthSettings", () => {
     });
   });
 
-  it("reads OAuth resources as a list of origins", () => {
+  it("reads OAuth resources as origins, with optional app ids", () => {
     expect(
       readAuthSettings({
         AUTH_OAUTH_RESOURCES:
           " https://demo.example.com, http://localhost:5181 ,,https://demo.example.com",
       }).oauthResources,
-    ).toEqual(["https://demo.example.com", "http://localhost:5181"]);
+    ).toEqual([
+      { app: null, origin: "https://demo.example.com" },
+      { app: null, origin: "http://localhost:5181" },
+    ]);
+    expect(
+      readAuthSettings({
+        AUTH_OAUTH_RESOURCES: "demo=https://demo.example.com,paparazzi=http://localhost:5181",
+      }).oauthResources,
+    ).toEqual([
+      { app: "demo", origin: "https://demo.example.com" },
+      { app: "paparazzi", origin: "http://localhost:5181" },
+    ]);
   });
 
-  it("rejects OAuth resources that are not bare origins", () => {
+  it("rejects OAuth resources that are not bare origins, and bad app ids", () => {
     for (const value of [
       "demo.example.com",
       "https://demo.example.com/",
       "https://demo.example.com/api",
       "http://demo.example.com",
+      "Demo App=https://demo.example.com",
+      "demo=https://demo.example.com/api",
     ]) {
       expect(() => readAuthSettings({ AUTH_OAUTH_RESOURCES: value })).toThrow(AuthSettingsError);
     }
