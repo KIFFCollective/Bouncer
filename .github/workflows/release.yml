@@ -1,0 +1,104 @@
+name: Release
+
+# Publishes @kiffcollective/bouncer-core and -kit to npm by trusted publishing (OIDC).
+# No npm token exists. Steps and settings: docs/guides/releasing.md.
+# npm's trusted publisher is bound to this file name and to the environment "npm".
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  # Runs repository and dependency code, so it gets no publish rights.
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check the tag
+        run: |
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main ||
+            { echo "::error::$GITHUB_REF_NAME is not on main"; exit 1; }
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
+            { echo "::error::tag must look like v1.2.3 (no pre-releases)"; exit 1; }
+          for pkg in core kit; do
+            version="$(node -p "require('./packages/$pkg/package.json').version")"
+            [ "v$version" = "$GITHUB_REF_NAME" ] ||
+              { echo "::error::$pkg is $version, tag is $GITHUB_REF_NAME"; exit 1; }
+          done
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      # No dependency cache: a release builds from the registry and the lockfile only.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - run: pnpm build
+
+      # pnpm pack applies publishConfig, rewrites workspace:* and adds LICENSE.md.
+      - name: Pack
+        run: |
+          for pkg in core kit; do
+            (cd "packages/$pkg" && pnpm pack --pack-destination "$RUNNER_TEMP/tarballs")
+          done
+          for tarball in "$RUNNER_TEMP"/tarballs/*.tgz; do
+            echo "== $(basename "$tarball")"
+            tar -tzf "$tarball"
+          done
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tarballs
+          path: ${{ runner.temp }}/tarballs/*.tgz
+          if-no-files-found: error
+
+  # Waits for a reviewer, then publishes the files built above. No checkout, no install.
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tarballs
+          path: tarballs
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      # Trusted publishing needs npm 11.5.1 or later; do not rely on the bundled one.
+      - run: npm install -g npm@^11.15.0
+
+      # core first: kit depends on it. A version already on npm is skipped, so a run that
+      # failed half way can be run again.
+      - name: Publish
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          for pkg in core kit; do
+            name="@kiffcollective/bouncer-$pkg"
+            if [ "$(npm view "$name@$version" version 2>/dev/null)" = "$version" ]; then
+              echo "::notice::$name@$version is already on npm, skipped"
+              continue
+            fi
+            npm publish "./tarballs/kiffcollective-bouncer-$pkg-$version.tgz" \
+              --access public --provenance
+          done

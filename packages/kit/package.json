@@ -1,8 +1,15 @@
 {
   "name": "@kiffcollective/bouncer-kit",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Turns a session, API key or access token into a Bouncer Principal.",
+  "homepage": "https://github.com/KIFFCollective/Bouncer/tree/main/packages/kit#readme",
+  "bugs": "https://github.com/KIFFCollective/Bouncer/issues",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/KIFFCollective/Bouncer.git",
+    "directory": "packages/kit"
+  },
   "files": [
     "dist"
   ],

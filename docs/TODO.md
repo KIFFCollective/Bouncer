@@ -68,8 +68,11 @@ Open work. **[Agent]** items a coding agent can do. **[Operator]** items need th
 - [ ] **[Operator]** Before M6 S4: the allowlist of Mastodon instances and IndieAuth
       domains (D28).
       For an IndieAuth test identity, see `docs/guides/indieauth-testing.md`.
-- [ ] **[Operator]** Later: add an npm automation token for `@kiffcollective` to CI
-      secrets before the first release (D12).
+- [ ] **[Operator]** First release (D12), steps in `docs/guides/releasing.md`: create the
+      `npm` GitHub environment, stage publish and approve `0.1.0`, set the npm package
+      settings.
+- [ ] **[Operator]** After the first release: set the trusted publisher on both packages,
+      then release `0.1.1` within 2 days and check that npm shows provenance.
 - [ ] **[Operator]** When the next app joins the auth server (Paparazzi): set
       `AUTH_OAUTH_RESOURCES` to the `appid=origin` form, for example
       `demo=https://demo.kiff.website,paparazzi=https://paparazzi.kiff.website`, so each
@@ -159,7 +162,8 @@ VERIFY items. Each one gets a `docs/DECISIONS.md` line when checked.
 - [x] **[Agent]** Evaluate the community audit log plugin for Better Auth. Not used: one
       small `audit_event` table written by the key service needs no new dependency, and
       Better Auth's key endpoints are disabled so the service sees every change.
-- [ ] **[Agent]** Evaluate npm provenance for releases from CI.
+- [x] **[Agent]** Evaluate npm provenance for releases from CI. Used: trusted publishing
+      generates it for a public package from a public repository (DECISIONS 2026-12-10).
 - [ ] **[Agent]** Root files (`docs/`, `*.md`, `.github/`, root `package.json`) are not
       covered by any workspace's `vp check`. Decide whether to add a root format check.
 - [x] **[Agent]** Usage and billing U0 (SPEC 18, D39): VERIFY in the Void docs whether an
