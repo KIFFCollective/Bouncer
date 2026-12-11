@@ -555,3 +555,72 @@ section 4.
   merged code needs a new auth-server Worker version to reach production; that deploy adds
   no auth-server migration, and `AUTH_OAUTH_RESOURCES` can stay in its bare-origin form
   until the operator switches demo to `demo=https://demo.kiff.website` (TODO).
+- 2026-12-10: Paparazzi P3 built (the sign-in plan's B2 to B5,
+  `docs/research/auth-with-bouncer.md` in the Paparazzi repo; decisions D54 to D56 in
+  SPEC section 4). Dynamic client registration is open for public native clients only,
+  behind `AUTH_OAUTH_DCR=public` (default `off`, fail closed for a template deployment):
+  the request must state `token_endpoint_auth_method: "none"`, may only be `native`, and
+  may only use loopback `http` or private-use redirect URIs. That gate lives in
+  `middleware/01-oauth-gate.ts` because the plugin has no option for it: without the gate
+  it would hand a `client_secret` to a confidential registration and accept `https`
+  redirect URIs for a "native" client (checked in the 1.7.29 source). What the plugin
+  itself enforces: PKCE for every registered client, `skip_consent` refused from a
+  registration body, `client_credentials` refused for an unauthenticated one, requested
+  scopes within the server's list, and its own register rate limit, stated explicitly as
+  5 a minute. `clientRegistrationDefaultResources` links every registration to the
+  configured audiences, because per-client resource enforcement is on by default and a
+  client that never names its audience could not finish an authorization. The unused
+  registrations sweep from the research's B2 is not built: nothing in Bouncer runs
+  periodically today, a cron adds deploy moving parts, and a registered client that is
+  swept just re-registers; revisit if the client table grows.
+- 2026-12-10: Settled the trailing-slash resource question with a test and a smoke
+  (`smoke-p3.ts`): `@better-auth/oauth-provider` 1.7.29 matches resource identifiers
+  exactly — `resolveResourcePolicy` looks the request's strings up in `oauthResource` by
+  equality, and the authorization-code exchange refuses a `resource` outside the code's
+  stored list (`checkVerificationValue`) — so `https://host/` against a `https://host`
+  audience failed with `invalid_target` at the authorize step, and would have failed at
+  the exchange too. The MCP TypeScript SDK (read from `npm pack @modelcontextprotocol/sdk`
+  1.32.2) sends the protected-resource metadata's `resource` verbatim — its own comment
+  names this exact failure (#1968: `URL.href` appends `/` to a pathless indicator) — but
+  providers implementing `validateResourceURL` and older SDK releases still send the
+  `href` with the slash. Fix on the Bouncer side, so both forms work: the middleware
+  rewrites a `resource` that differs from a configured audience only by a trailing slash
+  to the audience, on the authorize URL and the token form body, before the plugin sees
+  the request; the `aud` claim is then always the configured origin, so Paparazzi's kit
+  needs no change and its PRM and kit audience stay the origin without a slash. Anything
+  else keeps exact matching and fails closed (`smoke-p3.ts` pins `invalid_target` for an
+  unconfigured resource). Bouncer's own middleware can do this because Void registers
+  `middleware/` files ahead of its internal `/api/auth/*` route (checked in Void 1.12.2's
+  route table generator), and the route is just `auth.handler(c.req.raw)`, which the
+  middleware calls itself with the rewritten request.
+- 2026-12-10: Organization choice during an authorization (TODO, B3): not the plugin's
+  `postLogin.shouldRedirect` option — its callback receives no adapter or database
+  context, so it cannot count memberships, and the plugin's own `consentReferenceId` tie
+  would re-ask consent per organization. Instead the consent page (Bouncer's own page)
+  bounces a person with several memberships and no active organization to
+  `/choose-organization`, whose answer sets the session's active organization (the same
+  switch the account page uses) and continues through the plugin's `/oauth2/continue`
+  with `postLogin: true`. Tradeoff, simplicity over completeness: an authorization whose
+  consent was already given skips the consent page, so a person who clears their active
+  organization afterwards gets a repeat code with no role permissions until they consent
+  for a new client. Known edge, noted here; revisit if it ever bites.
+- 2026-12-10: Outside sign-in during an authorization (TODO, B4): the signed query travels
+  in a `bouncer_oauth_resume` cookie (`Path=/login`, ten minutes, HttpOnly, Lax), the
+  same answer as the invitation cookie, for the same reason: Better Auth's built-in route
+  for this (`oauth_query` in the sign-in body, server context through the callback) reads
+  request-scoped state that read null under Void once (2026-12-01). The provider's
+  callback lands on `/login?resume=1`, and the loader sends the now-signed-in person back
+  to the authorize endpoint with the stashed query; a refused sign-in lands on the login
+  page with the query restored, so the person can try another method. No user is ever
+  created on this path: `requestSignUp` is never set (D21), so an unknown outside
+  identity is refused exactly as on a plain sign-in, which `smoke-p3.ts` pins.
+- 2026-12-10: `offline_access` (B5) confirmed in the plugin's source: a refresh token is
+  issued when the client allows the `refresh_token` grant and the request includes
+  `offline_access`, and such a token outlives its session
+  (`isSessionBoundRefreshToken` returns false for it), so a public client refreshes with
+  just its `client_id`. Its lifetime is set explicitly: 30 days, the industry standard
+  the plugin also defaults to. Access tokens stay at 15 minutes (D5), so a refresh
+  re-derives the claims, including the active organization, without re-asking consent.
+- 2026-12-10: The consent page shows the redirect URI. A client that registered itself
+  chose its own name, so the name alone does not tell the person which app they are
+  allowing.

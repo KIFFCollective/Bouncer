@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Props } from "./consent.server";
 
-  let { clientName, scopes, descriptions, oauthQuery }: Props = $props();
+  let { clientName, redirectUri, scopes, descriptions, oauthQuery }: Props = $props();
 </script>
 
 <main>
@@ -16,6 +16,13 @@
     {/each}
   </ul>
   <p>It never gets more than your own role allows.</p>
+  {#if redirectUri}
+    <!-- An app that registered itself picked its own name, so say where the answer goes. -->
+    <p>
+      Apps may choose their own name. If you allow, you are sent to
+      <code>{redirectUri}</code>. Allow only if you just started this from that app.
+    </p>
+  {/if}
   <!-- A native form, so the browser follows the redirect back to the app. -->
   <form method="POST" action="/consent?answer">
     <input type="hidden" name="oauthQuery" value={oauthQuery} />

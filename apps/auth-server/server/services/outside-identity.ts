@@ -4,7 +4,13 @@
 
 import { isAPIError } from "better-auth/api";
 import { MASTODON_PROVIDER_ID } from "../mastodon-config.ts";
-import { readOutsideProviders, canSignIn, invitationCookie } from "../outside-providers.ts";
+import {
+  canSignIn,
+  invitationCookie,
+  OAUTH_RESUME_URL,
+  oauthResumeCookie,
+  readOutsideProviders,
+} from "../outside-providers.ts";
 import type { BouncerAuth } from "../void-auth.ts";
 import { AccountError, type AuthHeaders } from "./accounts.ts";
 
@@ -53,6 +59,12 @@ export function signInProviders(env: Record<string, unknown>): ProviderButton[] 
  * Otherwise only an already linked identity can sign in (flow 1), and any cookie left
  * over is cleared. An invitation id on a plain sign-in only picks the landing page, so
  * a person with an account can accept it after signing in (D27).
+ *
+ * With `oauthQuery` (Paparazzi P3, B4): the sign-in continues an OAuth authorization, so
+ * the query is stashed in the resume cookie and the callback lands on `/login?resume=1`,
+ * which sends the now-signed-in person back to the authorize endpoint. Sign-up stays
+ * impossible: `requestSignUp` is never set on this path, so an unknown identity is
+ * refused exactly as on a plain sign-in (D21).
  */
 export async function startOutsideSignIn(
   auth: BouncerAuth,
@@ -62,6 +74,8 @@ export async function startOutsideSignIn(
     provider: string;
     invitationId: string | null;
     signUp: boolean;
+    /** The signed authorization query, when the sign-in continues an OAuth flow. */
+    oauthQuery?: string | null;
     handle?: string | null;
     instance?: string | null;
   },
@@ -71,13 +85,24 @@ export async function startOutsideSignIn(
   if (provider === undefined || !canSignIn(provider)) {
     throw new AccountError("provider", "That sign-in method is not available.");
   }
+  const resume = input.oauthQuery ?? null;
   const landing =
-    input.invitationId === null
-      ? "/account"
-      : `/account?invitation=${encodeURIComponent(input.invitationId)}`;
+    resume !== null
+      ? OAUTH_RESUME_URL
+      : input.invitationId === null
+        ? "/account"
+        : `/account?invitation=${encodeURIComponent(input.invitationId)}`;
   // Only flows started from the sign-up page with an invitation may create a user (D21).
+  // A resumed authorization never may, whatever the person does at the provider.
   const invitation = input.signUp ? input.invitationId : null;
   const secure = new URL(request.url).protocol === "https:";
+  // Both cookies are set or cleared on every start, so nothing left over from an
+  // abandoned flow is picked up by this one.
+  const flowCookies = [invitationCookie(invitation, secure), oauthResumeCookie(resume, secure)];
+  const withCookies = (headers: Headers): Headers => {
+    for (const cookie of flowCookies) headers.append("set-cookie", cookie);
+    return headers;
+  };
   if (provider.needsHandle) {
     // Bluesky: the person's handle picks their server (atproto-plugin.ts).
     const result = await withHandleRefusal(() =>
@@ -93,8 +118,7 @@ export async function startOutsideSignIn(
         returnHeaders: true,
       }),
     );
-    result.headers.append("set-cookie", invitationCookie(invitation, secure));
-    return { url: result.response.url, headers: result.headers };
+    return { url: result.response.url, headers: withCookies(result.headers) };
   }
   if (provider.id === MASTODON_PROVIDER_ID) {
     // Mastodon: allowlisted servers only (mastodon-plugin.ts).
@@ -111,8 +135,7 @@ export async function startOutsideSignIn(
         returnHeaders: true,
       }),
     );
-    result.headers.append("set-cookie", invitationCookie(invitation, secure));
-    return { url: result.response.url, headers: result.headers };
+    return { url: result.response.url, headers: withCookies(result.headers) };
   }
   const result = await auth.api.signInSocial({
     body: {
@@ -131,8 +154,7 @@ export async function startOutsideSignIn(
   if (typeof url !== "string" || url === "") {
     throw new Error("outside-identity: Better Auth returned no authorization URL");
   }
-  result.headers.append("set-cookie", invitationCookie(invitation, secure));
-  return { url, headers: result.headers };
+  return { url, headers: withCookies(result.headers) };
 }
 
 /**

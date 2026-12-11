@@ -1,8 +1,9 @@
 import { defineHandler, type InferProps } from "void";
-import { getUser } from "void/auth";
+import { getSession, getUser } from "void/auth";
 import { z } from "zod";
 import { readForm } from "../server/page-helpers.ts";
 import { vocabulary } from "../server/permissions.ts";
+import { listMemberships } from "../server/services/principal.ts";
 import { answerConsent, describeConsent, signedOAuthQuery } from "../server/services/oauth.ts";
 import { getAuth } from "../server/void-auth.ts";
 
@@ -14,7 +15,19 @@ export type Props = Exclude<InferProps<typeof loader>, Response>;
 export const loader = defineHandler(async (c) => {
   const oauthQuery = signedOAuthQuery(c.req.url);
   if (oauthQuery === null) return c.redirect("/account");
-  if (getUser() === null) return c.redirect(`/login?${oauthQuery}`);
+  const user = getUser();
+  if (user === null) return c.redirect(`/login?${oauthQuery}`);
+
+  // Organization choice (Paparazzi P3): a token acts for one organization, and a person
+  // in several with none active would grant a token that carries no role permissions.
+  // They pick one first; the choice page continues the authorization with the same
+  // signed query.
+  const state = getSession();
+  if (state !== null && state.session.activeOrganizationId == null) {
+    const memberships = await listMemberships(getAuth(c), user.id);
+    if (memberships.length > 1) return c.redirect(`/choose-organization?${oauthQuery}`);
+  }
+
   const request = await describeConsent(getAuth(c), c.req.raw.headers, oauthQuery);
   // Each app scope's one-line description, from the manifests (D49). OIDC scopes such as
   // `openid` have no description and show as plain code.

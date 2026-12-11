@@ -107,6 +107,7 @@ export async function signInForAuthorization(
 export interface ConsentRequest {
   readonly clientName: string;
   readonly scopes: readonly string[];
+  readonly redirectUri: string | null;
 }
 
 /** What the consent page shows: which client asks for which scopes. */
@@ -121,6 +122,7 @@ export async function describeConsent(
   return {
     clientName: client?.client_name ?? clientId,
     scopes: (params.get("scope") ?? "").split(" ").filter((s) => s !== ""),
+    redirectUri: params.get("redirect_uri"),
   };
 }
 
@@ -135,6 +137,64 @@ export async function answerConsent(
   const result: unknown = await auth.api.oauth2Consent({ body, ...jsonRequest(request, body) });
   const next = redirectUrl((await unwrap(result)).payload);
   if (next === null) throw new Error("oauth: consent returned no redirect");
+  return next;
+}
+
+// ---------------------------------------------------------------------------------------
+// Organization choice (Paparazzi P3, B3). A token acts for one organization, and a person
+// in several with none active would get one with no role permissions (chooseMembership
+// in services/principal.ts). The consent page bounces such a person to the choice page
+// before they can grant anything, and the choice is stored where the whole server
+// already reads it: the session's active organization.
+
+/** One organization the person may act for, as the choice page shows it. */
+export interface OrganizationChoice {
+  readonly id: string;
+  readonly name: string;
+  readonly slug: string;
+}
+
+export async function listOrganizations(
+  auth: BouncerAuth,
+  headers: Headers,
+): Promise<OrganizationChoice[]> {
+  const organizations = (await auth.api.listOrganizations({ headers })) ?? [];
+  return organizations.map((organization) => ({
+    id: organization.id,
+    name: organization.name,
+    slug: organization.slug,
+  }));
+}
+
+/**
+ * Sets the active organization and continues the authorization with `/oauth2/continue`
+ * (`postLogin: true`), whose signed query the plugin re-checks. Returns where the browser
+ * goes next: back to the consent page, or straight to the client with a code.
+ */
+export async function chooseOrganization(
+  auth: BouncerAuth,
+  request: Request,
+  oauthQuery: string,
+  organizationId: string,
+): Promise<string> {
+  await auth.api.setActiveOrganization({ body: { organizationId }, headers: request.headers });
+  const body = { postLogin: true, oauth_query: oauthQuery };
+  const result: unknown = await auth.api.oauth2Continue({ body, ...jsonRequest(request, body) });
+  let payload: unknown = result;
+  if (
+    typeof result === "object" &&
+    result !== null &&
+    "headers" in result &&
+    "response" in result
+  ) {
+    payload = result.response;
+  }
+  if (payload instanceof Response) {
+    if (!payload.ok) throw new Error("oauth: continuing after the choice was refused");
+    payload = await payload.json().catch(() => null);
+  }
+  const next = redirectUrl(payload);
+  if (next === null) throw new Error("oauth: continue returned no redirect");
   return next;
 }
 

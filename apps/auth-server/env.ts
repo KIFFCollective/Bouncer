@@ -23,6 +23,13 @@ export default defineEnv({
    */
   AUTH_OAUTH_RESOURCES: string().optional(),
   /**
+   * `public` opens dynamic client registration (RFC 7591) for public native clients:
+   * PKCE, no secret, loopback or private-use redirect URIs, consent always shown,
+   * rate limited (D54). `off` (the default) keeps registration an administrator's page
+   * action. Needed for MCP clients (Paparazzi P3).
+   */
+  AUTH_OAUTH_DCR: oneOf(["public", "off"]).default("off"),
+  /**
    * Outside identity providers people may sign in with (SPEC 17, D23), separated by
    * commas: `google`, `github`, `atproto` (Bluesky), `mastodon` (needs AUTH_MASTODON_INSTANCES) or
    * `mock` (local smoke tests only). Each may end in `:signin`, `:link` or `:both` (the default). None by default. Server/outside-providers.ts

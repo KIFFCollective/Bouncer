@@ -62,6 +62,9 @@ jobs:
             echo "AUTH_ATPROTO_MOCK_URL=http://localhost:5191"
             echo "AUTH_MASTODON_MOCK_URL=http://localhost:5192"
             echo "AUTH_MASTODON_INSTANCES=a.mastodon.test,b.mastodon.test,old.mastodon.test"
+            # Open dynamic client registration for public native clients, so smoke-p3
+            # can register an MCP-style client the way a real one would (Paparazzi P3).
+            echo "AUTH_OAUTH_DCR=public"
           } > apps/auth-server/.env
           {
             echo "BOUNCER_AUTH_URL=http://localhost:5180"
@@ -80,6 +83,9 @@ jobs:
       - run: node apps/demo-app/scripts/smoke-m3.ts
       - run: node apps/demo-app/scripts/smoke-m4.ts
       - run: node apps/auth-server/scripts/smoke-m6.ts
+      # Paparazzi P3: a self-registered public client signs in end to end (needs the mock
+      # provider above and AUTH_OAUTH_DCR=public).
+      - run: node apps/demo-app/scripts/smoke-p3.ts
 
       - name: Dev server logs
         if: failure()

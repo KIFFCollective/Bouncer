@@ -83,6 +83,10 @@ Open work. **[Agent]** items a coding agent can do. **[Operator]** items need th
       audience carries its app's scopes as its allowlist (D49). Rows are seeded with the
       plugin's merge mode, so the existing demo resource row picks up its allowlist on the
       next deploy; nothing needs re-creating.
+- [ ] **[Operator]** Paparazzi P3 in production: set `AUTH_OAUTH_DCR=public` on
+      `auth-server` (the Cloudflare secrets API or `pnpm run secrets push`) and deploy.
+      Local dev and CI already run with it; production stays closed until this is done.
+      No migration: the plugin's tables are unchanged.
 
 - [ ] **[Operator]** Billing server (U1), when wanted: deploy it by
       `docs/guides/billing-server.md`.
@@ -130,6 +134,8 @@ VERIFY items. Each one gets a `docs/DECISIONS.md` line when checked.
 - [ ] **[Agent]** Organization choice during OAuth sign-in (the provider's `postLogin`
       page). Today a token acts for the active organization, or the only one; a person in
       several organizations with none active gets a token with no role permissions.
+      Done in P3 (D56): the consent page bounces such a person to `/choose-organization`,
+      which sets the active organization and continues.
 - [x] **[Agent]** Both apps start under `vp dev` in CI and share cookies on `localhost`
       (D11). Verified on Windows and in CI (Linux).
 - [x] **[Agent]** Outside identity linking (SPEC 16, 17): check each VERIFY item against
@@ -147,8 +153,10 @@ VERIFY items. Each one gets a `docs/DECISIONS.md` line when checked.
       email is not the invited one. Better Auth's `acceptInvitation` and `getInvitation`
       refuse that, so it needs Bouncer's own accept (DECISIONS 2026-12-08). Only if the
       operator wants it.
-- [ ] **[Agent]** Offer outside sign-in during an OAuth authorization (the login page
-      with a signed query). S1 shows email and password only there.
+- [x] **[Agent]** Offer outside sign-in during an OAuth authorization (the login page
+      with a signed query). S1 shows email and password only there. Done in P3 (B4): the
+      signed query travels in the `bouncer_oauth_resume` cookie and the callback lands on
+      `/login?resume=1`; no user is created on that path (D21).
 - [ ] **[Agent]** Find out why `getOAuthState()` reads null in Better Auth's database
       hooks under Void (DECISIONS 2026-12-01), and report it upstream if it is a Better
       Auth or Void bug. S1 uses a cookie instead, so nothing waits on it.
