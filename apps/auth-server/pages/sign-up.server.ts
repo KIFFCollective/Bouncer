@@ -5,6 +5,7 @@ import { readForm, redirectWithAuthHeaders, withFormErrors } from "../server/pag
 import { AccountError, signUp } from "../server/services/accounts.ts";
 import {
   HANDLE_FIELD,
+  INSTANCE_FIELD,
   OUTSIDE_ERROR_PARAM,
   signInProviders,
   startOutsideSignIn,
@@ -30,6 +31,7 @@ export const loader = defineHandler((c) => {
     // Outside sign-up needs an invitation (D21), so the buttons only show with one.
     providers: invitationId === "" ? [] : signInProviders(c.env as Record<string, unknown>),
     handleFailed: c.req.query(OUTSIDE_ERROR_PARAM) === HANDLE_FIELD,
+    instanceFailed: c.req.query(OUTSIDE_ERROR_PARAM) === INSTANCE_FIELD,
   };
 });
 
@@ -62,6 +64,7 @@ export const actions = {
         provider: z.string().min(1).max(32),
         invitationId: z.string().trim().min(1).max(200),
         handle: z.string().trim().max(300).default(""),
+        instance: z.string().trim().max(253).default(""),
       }),
     );
     if (body === null) return c.redirect(`/login?${OUTSIDE_ERROR_PARAM}=1`, 303);
@@ -75,11 +78,11 @@ export const actions = {
       return redirectWithAuthHeaders(url, headers);
     } catch (error) {
       if (!(error instanceof AccountError)) throw error;
-      if (error.field === HANDLE_FIELD) {
-        // Back to the invitation, so the person can correct the handle.
+      if (error.field === HANDLE_FIELD || error.field === INSTANCE_FIELD) {
+        // Back to the invitation, so the person can correct the handle or try again.
         const invitation = encodeURIComponent(body.invitationId);
         return c.redirect(
-          `/sign-up?invitation=${invitation}&${OUTSIDE_ERROR_PARAM}=${HANDLE_FIELD}`,
+          `/sign-up?invitation=${invitation}&${OUTSIDE_ERROR_PARAM}=${error.field}`,
           303,
         );
       }

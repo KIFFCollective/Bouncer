@@ -55,11 +55,13 @@ jobs:
             # as its allowlist (D49), plus a second bare audience that smoke-m4 uses for a
             # wrong-audience token.
             echo "AUTH_OAUTH_RESOURCES=demo=http://localhost:5181,http://localhost:5182"
-            # The mock outside provider and mock Atmosphere network that smoke-m6 serves on
-            # ports 5190 and 5191 (SPEC 17, M6).
-            echo "AUTH_OUTSIDE_PROVIDERS=mock,atproto"
+            # The mock outside provider, mock Atmosphere network and mock Mastodon instances
+            # that smoke-m6 serves on ports 5190, 5191 and 5192 (SPEC 17, M6).
+            echo "AUTH_OUTSIDE_PROVIDERS=mock,atproto,mastodon"
             echo "AUTH_MOCK_PROVIDER_URL=http://localhost:5190"
             echo "AUTH_ATPROTO_MOCK_URL=http://localhost:5191"
+            echo "AUTH_MASTODON_MOCK_URL=http://localhost:5192"
+            echo "AUTH_MASTODON_INSTANCES=a.mastodon.test,b.mastodon.test,old.mastodon.test"
           } > apps/auth-server/.env
           {
             echo "BOUNCER_AUTH_URL=http://localhost:5180"

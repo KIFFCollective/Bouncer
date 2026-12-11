@@ -2,7 +2,7 @@
   import { Form, useForm } from "@void/svelte";
   import type { Props } from "./sign-up.server";
 
-  let { invitationId, setup, providers, handleFailed }: Props = $props();
+  let { invitationId, setup, providers, handleFailed, instanceFailed }: Props = $props();
 
   // The invitation id is fixed for this page, so reading the initial prop is intended.
   // svelte-ignore state_referenced_locally
@@ -27,6 +27,12 @@
   {#if handleFailed}
     <p role="alert">That Bluesky handle could not be found. Check it and try again.</p>
   {/if}
+  {#if instanceFailed}
+    <p role="alert">
+      That Mastodon server is not one this site accepts, or it could not be reached. Try again
+      later.
+    </p>
+  {/if}
   {#if providers.length > 0}
     <!-- Native forms, so the browser follows the redirect to the provider. -->
     {#each providers as provider (provider.id)}
@@ -46,7 +52,17 @@
             />
           </label>
         {/if}
-        <button>Continue with {provider.label}</button>
+        {#if provider.instances.length === 1}
+        <input type="hidden" name="instance" value={provider.instances[0]} />
+        {:else if provider.instances.length > 1}
+        <label>
+          {provider.label} server
+          <select name="instance" required>
+            {#each provider.instances as host (host)}<option value={host}>{host}</option>{/each}
+          </select>
+        </label>
+        {/if}
+        <button>Continue with {provider.label}{provider.instances.length === 1 ? ` (${provider.instances[0]})` : ""}</button>
       </form>
     {/each}
     <p>Or create a password:</p>

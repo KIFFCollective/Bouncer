@@ -3,13 +3,15 @@
 // turns the registry into Better Auth's `socialProviders` and `genericOAuth` config.
 
 import { AuthSettingsError, isPendingInvitation, normalizeEmail } from "./auth-settings.ts";
+import { readMastodonInstances } from "./mastodon-config.ts";
 
 /**
  * Built-in Better Auth providers, `atproto` (Bluesky and other Atmosphere accounts,
- * through Bouncer's own plugin, server/atproto-plugin.ts), and `mock`, a local-only
- * provider for smoke tests.
+ * through Bouncer's own plugin, server/atproto-plugin.ts), `mastodon` (allowlisted
+ * instances only, server/mastodon-plugin.ts), and `mock`, a local-only provider for smoke
+ * tests.
  */
-export const OUTSIDE_PROVIDER_IDS = ["google", "github", "atproto", "mock"] as const;
+export const OUTSIDE_PROVIDER_IDS = ["google", "github", "atproto", "mastodon", "mock"] as const;
 export type OutsideProviderId = (typeof OUTSIDE_PROVIDER_IDS)[number];
 
 /** D23: what a provider may be used for. Linking itself arrives in M6 S2. */
@@ -31,12 +33,15 @@ export interface OutsideProvider {
   readonly baseUrl: string | null;
   /** The person types an account name (a Bluesky handle) before going to the provider. */
   readonly needsHandle: boolean;
+  /** Mastodon only: the allowlisted instance hosts (D28). Empty for the others. */
+  readonly instances: readonly string[];
 }
 
 const LABELS: Record<OutsideProviderId, string> = {
   google: "Google",
   github: "GitHub",
   atproto: "Bluesky",
+  mastodon: "Mastodon",
   mock: "Mock provider (local testing)",
 };
 
@@ -72,12 +77,17 @@ export function readOutsideProviders(env: Record<string, unknown>): OutsideProvi
     if (result.some((provider) => provider.id === id)) {
       throw new AuthSettingsError(`AUTH_OUTSIDE_PROVIDERS lists "${id}" twice`);
     }
+    const credentials = readCredentials(id, env);
     result.push({
       id,
       mode: rawMode,
       label: LABELS[id],
       needsHandle: id === "atproto",
-      ...readCredentials(id, env),
+      instances:
+        id === "mastodon"
+          ? readMastodonInstances(env.AUTH_MASTODON_INSTANCES, credentials.baseUrl !== null)
+          : [],
+      ...credentials,
     });
   }
   return result;
@@ -102,6 +112,17 @@ function readCredentials(
       clientSecret: "",
       baseUrl:
         mockUrl === null ? null : readMockUrl(mockUrl, "atproto", "AUTH_ATPROTO_MOCK_URL", 5191),
+    };
+  }
+  if (id === "mastodon") {
+    // Each instance gets its own app at runtime (mastodon-plugin.ts), so there is no
+    // client id or secret to set. The allowlist is read with the provider (D28).
+    const mockUrl = readString(env.AUTH_MASTODON_MOCK_URL);
+    return {
+      clientId: "",
+      clientSecret: "",
+      baseUrl:
+        mockUrl === null ? null : readMockUrl(mockUrl, "mastodon", "AUTH_MASTODON_MOCK_URL", 5192),
     };
   }
   const prefix = `AUTH_${id.toUpperCase()}`;
@@ -164,6 +185,7 @@ export const OUTSIDE_CALLBACK_PATHS: ReadonlySet<string> = new Set([
   "/callback/:id",
   "/oauth2/callback/:providerId",
   "/atproto/callback",
+  "/mastodon/callback",
 ]);
 
 /**

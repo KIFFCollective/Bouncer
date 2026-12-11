@@ -3,6 +3,7 @@
 
 import { isAPIError } from "better-auth/api";
 import { ATPROTO_PROVIDER_ID } from "../atproto-config.ts";
+import { MASTODON_PROVIDER_ID } from "../mastodon-config.ts";
 import { canLink, readOutsideProviders } from "../outside-providers.ts";
 import {
   decideUnlink,
@@ -19,7 +20,13 @@ import type { BouncerAuth } from "../void-auth.ts";
 import { AccountError, type AuthHeaders } from "./accounts.ts";
 import { recordAudit } from "./audit.ts";
 import { listMemberships, parseRoles } from "./principal.ts";
-import { HANDLE_FIELD, type ProviderButton, withHandleRefusal } from "./outside-identity.ts";
+import {
+  HANDLE_FIELD,
+  INSTANCE_FIELD,
+  type ProviderButton,
+  withHandleRefusal,
+  withInstanceRefusal,
+} from "./outside-identity.ts";
 
 /** Query parameter that marks a refused link on the account page. */
 export const LINK_ERROR_PARAM = "link_error";
@@ -41,7 +48,7 @@ export function linkErrorUrl(invitationId: string | null, code: LinkRefusalCode)
 
 export interface SignInMethodSummary extends SignInMethod {
   readonly label: string;
-  /** Shown after the label: the DID for Bluesky, nothing for the others. */
+  /** Shown after the label: the DID for Bluesky, `<server>/<id>` for Mastodon, else nothing. */
   readonly detail: string | null;
 }
 
@@ -70,14 +77,16 @@ export async function getSignInMethods(
         method.providerId === PASSWORD_PROVIDER_ID
           ? "Email and password"
           : (labels.get(method.providerId) ?? method.providerId),
-      // A Bluesky identity is its DID; showing it tells two linked accounts apart.
-      detail: method.providerId === ATPROTO_PROVIDER_ID ? (method.accountId ?? null) : null,
+      // A Bluesky identity is its DID and a Mastodon one its server and account id; showing
+      // it tells two linked accounts apart.
+      detail:
+        method.providerId === ATPROTO_PROVIDER_ID || method.providerId === MASTODON_PROVIDER_ID
+          ? (method.accountId ?? null)
+          : null,
     })),
-    linkable: linkableProviders(providers, methods).map(({ id, label, needsHandle }) => ({
-      id,
-      label,
-      needsHandle,
-    })),
+    linkable: linkableProviders(providers, methods).map(
+      ({ id, label, needsHandle, instances }) => ({ id, label, needsHandle, instances }),
+    ),
     required: methodsRequired(roles),
   };
 }
@@ -97,7 +106,12 @@ export async function startLink(
   auth: BouncerAuth,
   env: Record<string, unknown>,
   headers: Headers,
-  input: { provider: string; invitationId: string | null; handle?: string | null },
+  input: {
+    provider: string;
+    invitationId: string | null;
+    handle?: string | null;
+    instance?: string | null;
+  },
 ): Promise<{ url: string; headers: AuthHeaders }> {
   const provider = readOutsideProviders(env).find((p) => p.id === input.provider);
   if (provider === undefined || !canLink(provider)) {
@@ -111,6 +125,23 @@ export async function startLink(
         auth.api.linkAtproto({
           body: {
             identifier: input.handle ?? "",
+            callbackURL: returnTo,
+            errorCallbackURL: accountUrl(input.invitationId, `${LINK_ERROR_PARAM}=1`),
+          },
+          headers,
+          returnHeaders: true,
+        }),
+      ),
+    );
+    return { url: result.response.url, headers: result.headers };
+  }
+  if (provider.id === MASTODON_PROVIDER_ID) {
+    // Mastodon (mastodon-plugin.ts): the same live-session and fresh-proof rules (D22).
+    const result = await withLinkRefusals(() =>
+      withInstanceError(() =>
+        auth.api.linkMastodon({
+          body: {
+            instance: input.instance ?? "",
             callbackURL: returnTo,
             errorCallbackURL: accountUrl(input.invitationId, `${LINK_ERROR_PARAM}=1`),
           },
@@ -186,6 +217,18 @@ async function withHandleError<T>(run: () => Promise<T>): Promise<T> {
   } catch (error) {
     if (error instanceof AccountError && error.field === HANDLE_FIELD) {
       throw new LinkRefused("handle_not_found");
+    }
+    throw error;
+  }
+}
+
+/** A Mastodon server that is not allowed or not reachable is reported as such. */
+async function withInstanceError<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    return await withInstanceRefusal(run);
+  } catch (error) {
+    if (error instanceof AccountError && error.field === INSTANCE_FIELD) {
+      throw new LinkRefused("instance_unavailable");
     }
     throw error;
   }
