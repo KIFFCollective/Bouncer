@@ -434,3 +434,11 @@ section 4.
 - 2026-12-10: Version policy: caret ranges plus the lockfile; exact pins only for holds
   recorded here. save-exact removed. This replaces the 2026-11-13 "one exact version"
   rule. Better Auth and its plugins still resolve to one version; they are not pinned.
+- 2026-12-10: Paparazzi P0, B1: `core`'s catalog gains `textures` with `read` (formats, own
+  jobs and results) and `convert` (uploads and jobs). Owners, admins and members get both
+  (Paparazzi's auth plan, decision 10.4 A). `usage:write` still belongs to no role.
+- 2026-12-10: Paparazzi P0, B7: `core` and `kit` build in a `prepack` script, so
+  `pnpm pack` always ships a current `dist/`. The tarballs install in an npm project that
+  declares both as `file:` dependencies; npm resolves `kit`'s `core@0.0.0` dependency to
+  the vendored `core` tarball. Commands are in
+  `docs/guides/install-packed-packages.md`. Nothing is published.

@@ -10,6 +10,11 @@ import type { Permission, Principal } from "./principal.ts";
  */
 export const permissionCatalog = {
   demo: ["read", "write"],
+  /**
+   * Texture conversion for Paparazzi: `read` covers formats, own jobs and results,
+   * `convert` covers uploads and jobs. Paparazzi P0, decision 10.4 A.
+   */
+  textures: ["read", "convert"],
   /** Plans and balances of an organization (SPEC 18). */
   billing: ["read", "manage"],
   /**
@@ -26,9 +31,23 @@ export type Resource = keyof typeof permissionCatalog;
  * member's role in their organization decides their permissions.
  */
 export const rolePermissions: Readonly<Record<string, readonly Permission[]>> = {
-  owner: ["demo:read", "demo:write", "billing:read", "billing:manage"],
-  admin: ["demo:read", "demo:write", "billing:read", "billing:manage"],
-  member: ["demo:read"],
+  owner: [
+    "demo:read",
+    "demo:write",
+    "textures:read",
+    "textures:convert",
+    "billing:read",
+    "billing:manage",
+  ],
+  admin: [
+    "demo:read",
+    "demo:write",
+    "textures:read",
+    "textures:convert",
+    "billing:read",
+    "billing:manage",
+  ],
+  member: ["demo:read", "textures:read", "textures:convert"],
 };
 
 /** True when `permission` names a resource and action in the catalog. */

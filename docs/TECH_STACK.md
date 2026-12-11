@@ -341,6 +341,8 @@ Use for TypeScript packages that are imported by apps rather than deployed.
   `dist/index.d.mts`, so explicit `.ts` imports disappear, and workspace dependencies
   stay external. Check what will ship with `pnpm pack` before the first publish. pnpm
   adds the root `LICENSE.md` to the tarball.
+  Before a release, an npm app can commit the packed tarballs under `vendor/` and use
+  `file:` dependencies; see `docs/guides/install-packed-packages.md`.
 - Library `tsconfig.json` extends `../../tsconfig.base.json` and includes `src`, `test`
   and `vite.config.ts`.
 - Libraries version in lockstep with each other unless a project decides otherwise.

@@ -24,6 +24,7 @@ Status: pre-release. Nothing is published yet.
 - `docs/SPEC.md`: what this is and how it works
 - `docs/roadmap/v1.md`: milestones
 - `docs/TECH_STACK.md`: the shared stack
+- `docs/guides/install-packed-packages.md`: use the packages from tarballs before release
 
 ## License
 

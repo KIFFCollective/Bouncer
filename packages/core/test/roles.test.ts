@@ -44,6 +44,19 @@ describe("usage:write", () => {
   });
 });
 
+describe("textures", () => {
+  it("grants read and convert to owners, admins and members", () => {
+    for (const role of ["owner", "admin", "member"]) {
+      expect(permissionsForRoles([role])).toEqual(
+        expect.arrayContaining(["textures:read", "textures:convert"]),
+      );
+    }
+    expect(isCatalogPermission("textures:read")).toBe(true);
+    expect(isCatalogPermission("textures:convert")).toBe(true);
+    expect(isCatalogPermission("textures:delete")).toBe(false);
+  });
+});
+
 describe("isCatalogPermission", () => {
   it("knows resources and actions", () => {
     expect(isCatalogPermission("demo:read")).toBe(true);
@@ -62,8 +75,14 @@ describe("permissionsForRoles", () => {
       "billing:read",
       "demo:read",
       "demo:write",
+      "textures:convert",
+      "textures:read",
     ]);
-    expect(permissionsForRoles(["member"])).toEqual(["demo:read"]);
+    expect(permissionsForRoles(["member"])).toEqual([
+      "demo:read",
+      "textures:convert",
+      "textures:read",
+    ]);
   });
 
   it("ignores unknown roles", () => {

@@ -11,7 +11,7 @@ describe("userTokenClaims", () => {
       name: "Ada",
       org_id: "org-b",
       roles: ["member"],
-      entitlements: ["demo:read"],
+      entitlements: ["demo:read", "textures:convert", "textures:read"],
     });
   });
 
@@ -37,6 +37,8 @@ describe("APP_SCOPES", () => {
     expect(APP_SCOPES).toEqual([
       "demo:read",
       "demo:write",
+      "textures:read",
+      "textures:convert",
       "billing:read",
       "billing:manage",
       "usage:write",

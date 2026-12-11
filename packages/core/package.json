@@ -24,6 +24,7 @@
     "build": "vp pack",
     "check": "vp check",
     "fix": "vp check --fix",
+    "prepack": "pnpm run build",
     "test": "vp test run"
   },
   "devDependencies": {
