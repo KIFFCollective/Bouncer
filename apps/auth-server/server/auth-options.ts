@@ -11,6 +11,7 @@ import { API_KEY_HTTP_PATHS, apiKeyConfigurations } from "./api-key-config.ts";
 import { MASTODON_PATHS } from "./mastodon-config.ts";
 import { mastodonSignIn } from "./mastodon-plugin.ts";
 import { oauthProviderOptions } from "./oauth-config.ts";
+import { publicClientResource } from "./public-client-resource.ts";
 import { accountLinkingFor, mockProviderPlugin, socialProvidersFor } from "./outside-config.ts";
 import {
   decideOutsideSignUp,
@@ -209,6 +210,8 @@ export function buildAuthOptions(
       jwt({ disableSettingJwtHeader: true, jwt: { issuer: requestOrigin } }),
       apiKey(apiKeyConfigurations),
       oauthProvider(oauthProviderOptions(settings)),
+      // A public client names its audience when it asks for authorization (D57).
+      publicClientResource(),
       // Always present, so `auth.api` is typed; its endpoints answer 404 unless
       // AUTH_OUTSIDE_PROVIDERS lists atproto (D23).
       atprotoSignIn({

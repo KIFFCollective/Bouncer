@@ -14,6 +14,7 @@ const invite: AuthSettings = {
   cookieDomain: "example.com",
   bootstrapEmail: "owner@example.com",
   signUpMode: "invite",
+  oauthDcr: "off",
   setupToken: "s".repeat(32),
   oauthResources: [],
 };
@@ -24,6 +25,7 @@ describe("readAuthSettings", () => {
       cookieDomain: null,
       bootstrapEmail: null,
       signUpMode: "invite",
+      oauthDcr: "off",
       setupToken: null,
       oauthResources: [],
     });
@@ -73,9 +75,17 @@ describe("readAuthSettings", () => {
       cookieDomain: "example.com",
       bootstrapEmail: "owner@example.com",
       signUpMode: "open",
+      oauthDcr: "off",
       setupToken: null,
       oauthResources: [],
     });
+  });
+
+  it("reads open client registration, and refuses anything else", () => {
+    expect(readAuthSettings({ AUTH_OAUTH_DCR: " public " }).oauthDcr).toBe("public");
+    expect(readAuthSettings({ AUTH_OAUTH_DCR: "off" }).oauthDcr).toBe("off");
+    expect(readAuthSettings({ AUTH_OAUTH_DCR: "" }).oauthDcr).toBe("off");
+    expect(() => readAuthSettings({ AUTH_OAUTH_DCR: "yes" })).toThrow(AuthSettingsError);
   });
 
   it("rejects a short setup token without echoing it", () => {

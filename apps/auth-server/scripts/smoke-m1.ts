@@ -219,6 +219,3 @@ async function main(): Promise<void> {
 await main();
 console.log(failures === 0 ? "\nAll checks passed." : `\n${failures} check(s) failed.`);
 process.exitCode = failures === 0 ? 0 : 1;
-
-// Makes this file a module so top-level await type-checks.
-export {};

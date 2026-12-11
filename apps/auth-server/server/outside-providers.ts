@@ -233,6 +233,61 @@ export function readInvitationCookie(header: string | null): string | null {
   return null;
 }
 
+/**
+ * Cookie that carries the signed authorization query from the login page through an
+ * outside provider's round trip, so an OAuth authorization can continue with an outside
+ * identity (Paparazzi P3, B4).
+ *
+ * Better Auth's own route for this is to pass `oauth_query` in the sign-in body and let
+ * its callback continue the authorization, but that path reads the request-scoped OAuth
+ * state, which under Void read null on a callback once (DECISIONS 2026-12-01, the same
+ * reason the invitation id travels in a cookie). This cookie is the same answer: it is
+ * HttpOnly, lasts ten minutes as the signed query does, and is sent only to `/login`.
+ *
+ * The query is not secret — the login page held it in its own URL — and the resume
+ * redirect only ever feeds the public authorize endpoint, so an altered cookie gives an
+ * attacker nothing they could not get by visiting that endpoint directly.
+ */
+export const OAUTH_RESUME_COOKIE = "bouncer_oauth_resume";
+const OAUTH_RESUME_COOKIE_PATH = "/login";
+const OAUTH_RESUME_COOKIE_SECONDS = 600;
+
+/** Where a completed outside sign-in lands to continue the authorization. */
+export const OAUTH_RESUME_URL = "/login?resume=1";
+
+/** `Set-Cookie` value carrying the query, or clearing it when `query` is null. */
+export function oauthResumeCookie(query: string | null, secure: boolean): string {
+  const attributes = [
+    `Path=${OAUTH_RESUME_COOKIE_PATH}`,
+    "HttpOnly",
+    // Lax: the provider's redirect back is a top-level GET.
+    "SameSite=Lax",
+    ...(secure ? ["Secure"] : []),
+    `Max-Age=${query === null ? 0 : OAUTH_RESUME_COOKIE_SECONDS}`,
+  ];
+  return [
+    `${OAUTH_RESUME_COOKIE}=${query === null ? "" : encodeURIComponent(query)}`,
+    ...attributes,
+  ].join("; ");
+}
+
+/** The stashed query from a `Cookie` header, or null. */
+export function readOauthResumeCookie(header: string | null): string | null {
+  if (header === null) return null;
+  for (const part of header.split(";")) {
+    const separator = part.indexOf("=");
+    if (separator === -1 || part.slice(0, separator).trim() !== OAUTH_RESUME_COOKIE) continue;
+    let value: string;
+    try {
+      value = decodeURIComponent(part.slice(separator + 1).trim());
+    } catch {
+      return null;
+    }
+    return value === "" || value.length > 8192 ? null : value;
+  }
+  return null;
+}
+
 export interface OutsideInvitation {
   readonly email: string;
   readonly status: string;

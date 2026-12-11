@@ -3,6 +3,13 @@
 
 export type SignUpMode = "invite" | "open";
 
+/**
+ * Whether unknown clients may register themselves (RFC 7591, `POST /oauth2/register`).
+ * `public` opens registration for public native clients only, with PKCE and consent
+ * (Paparazzi P3); `off` keeps it admin-only. Fail closed for a template deployment.
+ */
+export type OAuthDcrMode = "public" | "off";
+
 /** One audience this server mints tokens for (SPEC 11). */
 export interface OAuthResourceSetting {
   /**
@@ -21,6 +28,12 @@ export interface AuthSettings {
   /** The first administrator. May always sign up and is the only user who may create organizations. */
   readonly bootstrapEmail: string | null;
   readonly signUpMode: SignUpMode;
+  /**
+   * `public` opens dynamic client registration for public native clients only
+   * (oauth-gate.ts checks the request, the plugin stores the client). `off` is the
+   * default: registration stays an administrator's page action.
+   */
+  readonly oauthDcr: OAuthDcrMode;
   /**
    * One-time secret the bootstrap administrator presents to create their account. Null
    * means the bootstrap account cannot be created. Never log it.
@@ -53,6 +66,7 @@ export function readAuthSettings(env: Record<string, unknown>): AuthSettings {
     cookieDomain: readCookieDomain(env.AUTH_COOKIE_DOMAIN),
     bootstrapEmail: readOptionalString(env.AUTH_BOOTSTRAP_EMAIL)?.toLowerCase() ?? null,
     signUpMode: readSignUpMode(env.AUTH_SIGNUP_MODE),
+    oauthDcr: readOAuthDcr(env.AUTH_OAUTH_DCR),
     setupToken: readSetupToken(env.AUTH_SETUP_TOKEN),
     oauthResources: readOAuthResources(env.AUTH_OAUTH_RESOURCES),
   };
@@ -138,6 +152,15 @@ function readSignUpMode(value: unknown): SignUpMode {
   const mode = readOptionalString(value) ?? "invite";
   if (mode !== "invite" && mode !== "open") {
     throw new AuthSettingsError(`AUTH_SIGNUP_MODE must be "invite" or "open", got "${mode}"`);
+  }
+  return mode;
+}
+
+/** `AUTH_OAUTH_DCR=public` opens self-registration for public native clients. */
+function readOAuthDcr(value: unknown): OAuthDcrMode {
+  const mode = readOptionalString(value) ?? "off";
+  if (mode !== "public" && mode !== "off") {
+    throw new AuthSettingsError(`AUTH_OAUTH_DCR must be "public" or "off", got "${mode}"`);
   }
   return mode;
 }

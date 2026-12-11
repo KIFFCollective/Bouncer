@@ -61,6 +61,14 @@ export function oauthResourceInputs(
 /** Access tokens live 15 minutes: their claims cannot change until they expire (D5). */
 export const ACCESS_TOKEN_SECONDS = 15 * 60;
 
+/**
+ * Refresh tokens live 30 days, the industry standard the plugin also defaults to. MCP
+ * sessions outlive a 15-minute access token, so public clients request `offline_access`
+ * and keep a session going for about a month before the person signs in again
+ * (Paparazzi P3, B5). Consent is remembered per client, so a refresh never re-asks.
+ */
+export const REFRESH_TOKEN_SECONDS = 30 * 24 * 60 * 60;
+
 interface ClaimsAdapter {
   findOne<T>(query: {
     model: string;
@@ -75,6 +83,29 @@ export function oauthProviderOptions(settings: AuthSettings): OAuthProviderOptio
   const isAdmin = ({ user }: { user?: { email: string } | undefined }) =>
     user !== undefined && canCreateOrganization(user.email, settings);
 
+  // Open registration (AUTH_OAUTH_DCR=public, Paparazzi P3): any client may register
+  // itself, and only as a public native client. The request shape is enforced before
+  // the plugin sees it (middleware/01-oauth-gate.ts); these options are what the plugin
+  // itself needs:
+  // - `clientRegistrationDefaultApplicationType: "infer"` treats a registration without
+  //   `application_type` as native when any redirect URI is loopback http or a
+  //   private-use scheme, so MCP clients that omit the field (Cursor, older Claude Code)
+  //   get native redirect rules without opening them to web clients.
+  // - `clientRegistrationRequirePKCE` (the default, stated here) keeps PKCE mandatory
+  //   for every registered client; public clients cannot opt out anyway.
+  // - `clientRegistrationDefaultResources` links every registration to the configured
+  //   audiences, because per-client resource enforcement is on by default and a client
+  //   that never names its audience could not finish an authorization. It grants
+  //   nothing: the person still signs in and consents, and the audience's own scope
+  //   allowlist narrows the token.
+  // - Consent is always asked: the registration schema refuses `skip_consent`
+  //   (checked in the plugin's source), and `client_credentials` is refused for an
+  //   unauthenticated registration, so an open client is never a machine client.
+  // - The register endpoint is rate limited by the plugin itself: 5 requests a minute
+  //   per caller, with the server-wide database storage (rateLimit.storage).
+  const openRegistration = settings.oauthDcr === "public";
+  const audiences = settings.oauthResources.map(({ origin }) => origin);
+
   return {
     loginPage: "/login",
     consentPage: "/consent",
@@ -86,7 +117,20 @@ export function oauthProviderOptions(settings: AuthSettings): OAuthProviderOptio
     resourceSeedMode: "merge",
     accessTokenExpiresIn: ACCESS_TOKEN_SECONDS,
     m2mAccessTokenExpiresIn: ACCESS_TOKEN_SECONDS,
-    allowDynamicClientRegistration: false,
+    refreshTokenExpiresIn: REFRESH_TOKEN_SECONDS,
+    // Open registration is rate limited (5 a minute per caller, the plugin's own default,
+    // stated here so it is a decision) and counted in the shared database storage
+    // (rateLimit.storage in auth-options.ts).
+    ...(openRegistration ? { rateLimit: { register: { window: 60, max: 5 } } } : {}),
+    allowDynamicClientRegistration: openRegistration,
+    allowUnauthenticatedClientRegistration: openRegistration,
+    ...(openRegistration
+      ? {
+          clientRegistrationDefaultApplicationType: "infer" as const,
+          clientRegistrationRequirePKCE: true,
+          clientRegistrationDefaultResources: audiences,
+        }
+      : {}),
     clientPrivileges: isAdmin,
     resourcePrivileges: isAdmin,
     extensions: [

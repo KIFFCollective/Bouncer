@@ -83,6 +83,10 @@ Open work. **[Agent]** items a coding agent can do. **[Operator]** items need th
       audience carries its app's scopes as its allowlist (D49). Rows are seeded with the
       plugin's merge mode, so the existing demo resource row picks up its allowlist on the
       next deploy; nothing needs re-creating.
+- [ ] **[Operator]** Paparazzi P3 in production: set `AUTH_OAUTH_DCR=public` on
+      `auth-server` (the Cloudflare secrets API or `pnpm run secrets push`) and deploy.
+      Local dev and CI already run with it; production stays closed until this is done.
+      No migration: the plugin's tables are unchanged.
 
 - [ ] **[Operator]** Billing server (U1), when wanted: deploy it by
       `docs/guides/billing-server.md`.
@@ -130,6 +134,8 @@ VERIFY items. Each one gets a `docs/DECISIONS.md` line when checked.
 - [ ] **[Agent]** Organization choice during OAuth sign-in (the provider's `postLogin`
       page). Today a token acts for the active organization, or the only one; a person in
       several organizations with none active gets a token with no role permissions.
+      Done in P3 (D56): the consent page bounces such a person to `/choose-organization`,
+      which sets the active organization and continues.
 - [x] **[Agent]** Both apps start under `vp dev` in CI and share cookies on `localhost`
       (D11). Verified on Windows and in CI (Linux).
 - [x] **[Agent]** Outside identity linking (SPEC 16, 17): check each VERIFY item against
@@ -147,8 +153,10 @@ VERIFY items. Each one gets a `docs/DECISIONS.md` line when checked.
       email is not the invited one. Better Auth's `acceptInvitation` and `getInvitation`
       refuse that, so it needs Bouncer's own accept (DECISIONS 2026-12-08). Only if the
       operator wants it.
-- [ ] **[Agent]** Offer outside sign-in during an OAuth authorization (the login page
-      with a signed query). S1 shows email and password only there.
+- [x] **[Agent]** Offer outside sign-in during an OAuth authorization (the login page
+      with a signed query). S1 shows email and password only there. Done in P3 (B4): the
+      signed query travels in the `bouncer_oauth_resume` cookie and the callback lands on
+      `/login?resume=1`; no user is created on that path (D21).
 - [ ] **[Agent]** Find out why `getOAuthState()` reads null in Better Auth's database
       hooks under Void (DECISIONS 2026-12-01), and report it upstream if it is a Better
       Auth or Void bug. S1 uses a cookie instead, so nothing waits on it.
@@ -158,6 +166,17 @@ VERIFY items. Each one gets a `docs/DECISIONS.md` line when checked.
 - [ ] **[Operator]** Upstream candidate: the atproto plugin (`server/atproto-plugin.ts`)
       for the Better Auth ecosystem (PR better-auth/better-auth#9565 is Node-only). The
       operator files anything upstream by hand.
+- [ ] **[Agent]** Open registration refusals from `middleware/01-oauth-gate.ts` answer
+      before the plugin's rate limit, so they are not counted (PR 22 review, low). They
+      write nothing. A Cloudflare rate limit rule on `/api/auth/oauth2/register` would
+      cover them.
+- [ ] **[Agent]** An `offline_access` refresh after the session is deleted (sign-out,
+      expiry) finds no active organization, so a person in several organizations gets a
+      token with no role claims (PR 22 review, low). A fix has to store the chosen
+      organization with the refresh token.
+- [x] **[Agent]** A public client's authorization with no `resource` is refused with
+      `invalid_target` (D57, owner's decision 2026-12-10), so the code exchange and refresh
+      cannot name an audience the person never saw.
 - [ ] **[Agent]** On each session: check npm for a newer stable `better-auth` and raise
       it with its plugins (D8).
 - [ ] **[Agent]** File the two Void issues in `docs/ISSUES.md` upstream, with the

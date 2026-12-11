@@ -7,7 +7,9 @@ import {
   invitationCookie,
   MOCK_CLIENT,
   OUTSIDE_CALLBACK_PATHS,
+  oauthResumeCookie,
   readInvitationCookie,
+  readOauthResumeCookie,
   readOutsideProviders,
   withoutUpstreamTokens,
 } from "../server/outside-providers.ts";
@@ -256,6 +258,34 @@ describe("invitation cookie", () => {
     expect(readInvitationCookie("bouncer_outside_invitation=%E0%A4%A")).toBeNull();
     expect(readInvitationCookie(`bouncer_outside_invitation=${"x".repeat(201)}`)).toBeNull();
     expect(readInvitationCookie(null)).toBeNull();
+  });
+});
+
+describe("oauth resume cookie (Paparazzi P3, B4)", () => {
+  it("is HttpOnly, scoped to the login page, short-lived, and Secure on https", () => {
+    const cookie = oauthResumeCookie("client_id=abc&sig=def", true);
+    expect(cookie).toMatch(/^bouncer_oauth_resume=client_id%3Dabc%26sig%3Ddef; /);
+    expect(cookie).toContain("Path=/login");
+    expect(cookie).toContain("HttpOnly");
+    expect(cookie).toContain("SameSite=Lax");
+    expect(cookie).toContain("Secure");
+    expect(cookie).toContain("Max-Age=600");
+    expect(oauthResumeCookie("q", false)).not.toContain("Secure");
+  });
+
+  it("clears when there is nothing to resume", () => {
+    expect(oauthResumeCookie(null, true)).toMatch(/^bouncer_oauth_resume=; .*Max-Age=0$/);
+  });
+
+  it("reads the query back from a Cookie header, and nothing else", () => {
+    expect(readOauthResumeCookie("a=1; bouncer_oauth_resume=client_id%3Dabc; b=2")).toBe(
+      "client_id=abc",
+    );
+    expect(readOauthResumeCookie("xbouncer_oauth_resume=q")).toBeNull();
+    expect(readOauthResumeCookie("bouncer_oauth_resume=")).toBeNull();
+    expect(readOauthResumeCookie("bouncer_oauth_resume=%E0%A4%A")).toBeNull();
+    expect(readOauthResumeCookie(`bouncer_oauth_resume=${"x".repeat(8193)}`)).toBeNull();
+    expect(readOauthResumeCookie(null)).toBeNull();
   });
 });
 
