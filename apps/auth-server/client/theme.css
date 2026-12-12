@@ -1,0 +1,108 @@
+/*
+ * This server's own styles on top of the KIFF UI kit, unlayered so they beat the kit.
+ *
+ * Colours: the pages follow the device's light or dark setting. To use your own accent
+ * colour, set these (the second value of each pair is for dark), for example:
+ *
+ *   :root {
+ *     --kiff-accent-3: light-dark(#e3f4ea, #10301f);   soft background
+ *     --kiff-accent-9: light-dark(#0b6b43, #128255);   buttons and focus ring
+ *     --kiff-accent-10: light-dark(#095636, #0f6f48);  buttons under the pointer
+ *     --kiff-accent-11: light-dark(#0b6b43, #6fd6a4);  links
+ *     --kiff-accent-12: light-dark(#06311f, #d3f5e4);  links under the pointer
+ *   }
+ *
+ * Check the contrast of white text on accent 9 and 10 when you change them.
+ */
+
+/* Client IDs, addresses, scopes and new secrets must wrap on a phone, never be cut off. */
+code {
+  overflow-wrap: anywhere;
+}
+pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.brand {
+  font-weight: var(--kiff-weight-bold);
+  font-size: var(--kiff-text-md);
+}
+
+/* The sign-in, sign-up and consent pages: one narrow card. */
+.auth {
+  max-inline-size: 30rem;
+  padding-block: var(--kiff-space-6);
+}
+.auth h1 {
+  font-size: var(--kiff-text-xl);
+}
+
+.page {
+  padding-block: var(--kiff-space-6);
+}
+
+/* Every form: one control under the other, buttons as wide as the card. */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kiff-space-3);
+}
+.form fieldset {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--kiff-space-1);
+}
+.form .kiff-check {
+  align-items: flex-start;
+}
+.form .kiff-check input {
+  flex: none;
+  margin-block-start: 0.2rem;
+}
+
+/* Equal choices side by side, such as Allow and Deny. */
+.choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--kiff-space-3);
+}
+
+/* A list of things, one row each, with its button at the end. */
+.rows {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.rows > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--kiff-space-2) var(--kiff-space-3);
+  padding-block: var(--kiff-space-3);
+  border-block-start: var(--kiff-border-width) solid var(--kiff-border);
+  margin: 0;
+}
+.rows > li:first-child {
+  border-block-start: 0;
+  padding-block-start: 0;
+}
+.rows > li > div {
+  flex: 1 1 14rem;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+/* A list inside a row, such as pending invitations, gets its own line. */
+.rows > li > ul {
+  flex-basis: 100%;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Cards and forms space their children themselves. */
+.kiff-card > :is(p, ul),
+.form p {
+  margin: 0;
+}

@@ -1,5 +1,7 @@
 <script lang="ts">
+  import { Alert, Button, Field, Input } from "@kiffcollective/ui";
   import { Form, useForm } from "@void/svelte";
+  import AuthCard from "../client/AuthCard.svelte";
   import type { Props } from "./sign-up.server";
 
   let { invitationId, setup, providers, handleFailed, instanceFailed }: Props = $props();
@@ -15,8 +17,7 @@
   });
 </script>
 
-<main>
-  <h1>Create your account</h1>
+<AuthCard title="Create your account">
   {#if setup}
     <p>First-time setup. Use the administrator address and the setup token from the server.</p>
   {:else if invitationId}
@@ -25,86 +26,77 @@
     <p>Sign-up is by invitation. Open the invitation link an administrator gave you.</p>
   {/if}
   {#if handleFailed}
-    <p role="alert">That Bluesky handle could not be found. Check it and try again.</p>
+    <Alert variant="danger">That Bluesky handle could not be found. Check it and try again.</Alert>
   {/if}
   {#if instanceFailed}
-    <p role="alert">
+    <Alert variant="danger">
       That Mastodon server is not one this site accepts, or it could not be reached. Try again
       later.
-    </p>
+    </Alert>
   {/if}
   {#if providers.length > 0}
     <!-- Native forms, so the browser follows the redirect to the provider. -->
     {#each providers as provider (provider.id)}
-      <form method="POST" action="/sign-up?outside">
+      <form class="form" method="POST" action="/sign-up?outside">
         <input type="hidden" name="provider" value={provider.id} />
         <input type="hidden" name="invitationId" value={invitationId} />
         {#if provider.needsHandle}
-          <label>
-            {provider.label} handle
-            <input
+          <Field label={`${provider.label} handle`}>
+            <Input
               name="handle"
               placeholder="alice.bsky.social"
               autocomplete="username"
               autocapitalize="none"
               spellcheck="false"
-              required
-            />
-          </label>
+              required />
+          </Field>
         {/if}
         {#if provider.instances.length === 1}
         <input type="hidden" name="instance" value={provider.instances[0]} />
         {:else if provider.instances.length > 1}
-        <label>
-          {provider.label} server
-          <select name="instance" required>
-            {#each provider.instances as host (host)}<option value={host}>{host}</option>{/each}
-          </select>
-        </label>
+        <Field label={`${provider.label} server`}>
+          {#snippet children({ id, describedby, invalid })}
+            <select {id} aria-describedby={describedby} aria-invalid={invalid || undefined} name="instance" required>{#each provider.instances as host (host)}<option value={host}>{host}</option>{/each}</select>
+          {/snippet}
+        </Field>
         {/if}
-        <button>Continue with {provider.label}{provider.instances.length === 1 ? ` (${provider.instances[0]})` : ""}</button>
+        <Button type="submit">Continue with {provider.label}{provider.instances.length === 1 ? ` (${provider.instances[0]})` : ""}</Button>
       </form>
     {/each}
     <p>Or create a password:</p>
   {/if}
-  <Form {form}>
+  <Form class="form" {form}>
     <input type="hidden" name="invitationId" value={form.data.invitationId} />
-    <label>
-      Name
-      <input name="name" autocomplete="name" required bind:value={form.data.name} />
-    </label>
-    {#if form.errors.name}<p role="alert">{form.errors.name}</p>{/if}
-    <label>
-      Email
-      <input type="email" name="email" autocomplete="email" required bind:value={form.data.email} />
-    </label>
-    {#if form.errors.email}<p role="alert">{form.errors.email}</p>{/if}
-    <label>
-      Password (at least 8 characters)
-      <input
+    <Field label="Name">
+      <Input name="name" autocomplete="name" required bind:value={form.data.name} />
+    </Field>
+    {#if form.errors.name}<Alert variant="danger">{form.errors.name}</Alert>{/if}
+    <Field label="Email">
+      <Input type="email" name="email" autocomplete="email" required bind:value={form.data.email} />
+    </Field>
+    {#if form.errors.email}<Alert variant="danger">{form.errors.email}</Alert>{/if}
+    <Field label="Password (at least 8 characters)">
+      <Input
         type="password"
         name="password"
         autocomplete="new-password"
         minlength="8"
         required
-        bind:value={form.data.password}
-      />
-    </label>
-    {#if form.errors.password}<p role="alert">{form.errors.password}</p>{/if}
+        bind:value={form.data.password} />
+    </Field>
+    {#if form.errors.password}<Alert variant="danger">{form.errors.password}</Alert>{/if}
     {#if setup}
-      <label>
-        Setup token
-        <input
+      <Field label="Setup token">
+        <Input
           type="password"
           name="setupToken"
           autocomplete="off"
           required
-          bind:value={form.data.setupToken}
-        />
-      </label>
-      {#if form.errors.setupToken}<p role="alert">{form.errors.setupToken}</p>{/if}
+          bind:value={form.data.setupToken} />
+      </Field>
+      {#if form.errors.setupToken}<Alert variant="danger">{form.errors.setupToken}</Alert>{/if}
     {/if}
-    <button disabled={form.pending}>Create account</button>
+    <Button type="submit" variant="primary" disabled={form.pending}>Create account</Button>
   </Form>
   {#if invitationId}
     <!-- D27: a person with an account accepts the invitation after signing in. -->
@@ -115,4 +107,4 @@
   {:else}
     <p>Already have an account? <a href="/login">Sign in</a>.</p>
   {/if}
-</main>
+</AuthCard>

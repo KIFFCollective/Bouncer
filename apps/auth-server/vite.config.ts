@@ -14,6 +14,11 @@ export default defineConfig({
   plugins: isUnitTest ? [] : [voidPlugin(), voidSvelte()],
   // Fixed ports, away from the common 5173 default, so the two apps never collide.
   server: { port: 5180, strictPort: true },
+  // Without this, the first page `vp dev` serves after an install can be an error.
+  environments: {
+    client: { optimizeDeps: { include: ["@kiffcollective/ui"] } },
+    void_worker: { optimizeDeps: { include: ["@kiffcollective/ui"] } },
+  },
   fmt: { ignorePatterns: ["db/migrations/**", "dist/**"] },
   // `vp check` type-checks .ts files only when both options are on.
   lint: { options: { typeAware: true, typeCheck: true } },
