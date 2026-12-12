@@ -55,6 +55,13 @@ pnpm --filter demo-app dev
 Open `http://localhost:5180/sign-up?setup` to create the administrator. The smoke tests in
 `apps/*/scripts/` walk the main flows; each file's header says how to run it.
 
+## Make it yours
+
+The auth server's pages use the [KIFF UI kit](https://github.com/KIFFCollective/kiff-ui).
+Change the name in `apps/auth-server/client/brand.ts` and the colours in
+`apps/auth-server/client/theme.css`. The kit is AGPL-3.0-or-later, unlike the rest of this
+repository (MIT), so check that its terms suit you before you deploy the pages.
+
 ## Deploy
 
 You need a Cloudflare account. The apps run on Workers with D1.

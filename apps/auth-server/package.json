@@ -22,6 +22,7 @@
     "@better-auth/api-key": "^1.7.29",
     "@better-auth/oauth-provider": "^1.7.29",
     "@kiffcollective/bouncer-core": "workspace:*",
+    "@kiffcollective/ui": "github:KIFFCollective/kiff-ui#42c724faa44a540b992fc6f5421efa6ade20d77d&path:/packages/ui",
     "@void/svelte": "^1.12.2",
     "better-auth": "^1.7.29",
     "svelte": "^5.60.0",

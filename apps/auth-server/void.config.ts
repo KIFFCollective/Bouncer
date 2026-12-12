@@ -2,6 +2,13 @@
 import { defineConfig } from "void/config";
 
 export default defineConfig({
+  head: {
+    meta: [
+      // Without this, phones show a shrunken desktop page.
+      { name: "viewport", content: "width=device-width, initial-scale=1" },
+      { name: "color-scheme", content: "light dark" },
+    ],
+  },
   worker: {
     compatibility_date: "2026-02-24",
   },

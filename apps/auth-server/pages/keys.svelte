@@ -1,5 +1,7 @@
 <script lang="ts">
+  import { Alert, Button, Card, Field, Input, PageHeader } from "@kiffcollective/ui";
   import { action } from "@void/svelte";
+  import AppShell from "../client/AppShell.svelte";
   import type { Props } from "./keys.server";
 
   let { orgs, userKeys, orgKeys, activity, maxKeyDays, descriptions }: Props = $props();
@@ -71,9 +73,8 @@
   }
 </script>
 
-<main>
-  <p><a href="/account">Back to your account</a></p>
-  <h1>API keys</h1>
+<AppShell current="/keys">
+  <PageHeader title="API keys" />
   <p>
     Scripts and CLIs send a key as <code>Authorization: Bearer bnc_…</code>. A key you own acts
     as you in one organization, and never with more than your current role allows there. An
@@ -81,123 +82,124 @@
   </p>
 
   {#if created}
-    <section role="alert">
+    <section class="kiff-card" role="alert">
       <h2>Copy your new key now</h2>
       <p>This is the only time <strong>{created.name}</strong> is shown in full.</p>
       <pre>{created.key}</pre>
-      <button onclick={done}>I have copied it</button>
+      <Button variant="primary" onclick={done}>I have copied it</Button>
     </section>
   {/if}
 
-  <section>
-    <h2>Create a key</h2>
+  <Card title="Create a key" level={2}>
     {#if orgs.length === 0}
       <p>Join an organization first: a key acts within one organization.</p>
     {:else}
-      <form onsubmit={create}>
+      <form class="form" onsubmit={create}>
         <fieldset>
           <legend>Owner</legend>
-          <label><input type="radio" name="owner" value="user" bind:group={owner} /> Me</label>
+          <label class="kiff-check"><input type="radio" name="owner" value="user" bind:group={owner} />
+<span>Me</span></label>
           {#if orgs.some((o) => o.canManageKeys)}
-            <label>
-              <input type="radio" name="owner" value="org" bind:group={owner} /> An organization
-            </label>
+            <label class="kiff-check">
+              <input type="radio" name="owner" value="org" bind:group={owner} />
+<span>An organization</span></label>
           {/if}
         </fieldset>
-        {#if errors.owner}<p role="alert">{errors.owner}</p>{/if}
-        <label>
-          Organization
-          <select name="organizationId" required bind:value={organizationId}>
-            <option value="" disabled>Choose…</option>
-            {#each selectable as org (org.id)}
+        {#if errors.owner}<Alert variant="danger">{errors.owner}</Alert>{/if}
+        <Field label="Organization">
+          {#snippet children({ id, describedby, invalid })}
+            <select {id} aria-describedby={describedby} aria-invalid={invalid || undefined} name="organizationId" required bind:value={organizationId}>
+              <option value="" disabled>Choose…</option>
+              {#each selectable as org (org.id)}
               <option value={org.id}>{org.name} (your role: {org.role})</option>
-            {/each}
-          </select>
-        </label>
-        {#if errors.organizationId}<p role="alert">{errors.organizationId}</p>{/if}
-        <label>
-          Name
-          <input name="name" required maxlength="64" bind:value={name} />
-        </label>
-        {#if errors.name}<p role="alert">{errors.name}</p>{/if}
+              {/each}
+            </select>
+          {/snippet}
+        </Field>
+        {#if errors.organizationId}<Alert variant="danger">{errors.organizationId}</Alert>{/if}
+        <Field label="Name">
+          <Input name="name" required maxlength="64" bind:value={name} />
+        </Field>
+        {#if errors.name}<Alert variant="danger">{errors.name}</Alert>{/if}
         <fieldset>
           <legend>Permissions</legend>
           {#if grantable.length === 0}
             <p>Choose an organization to see the permissions you can grant.</p>
           {/if}
           {#each grantable as permission (permission)}
-            <label>
+            <label class="kiff-check">
               <input type="checkbox" value={permission} bind:group={chosen} />
-              <code>{permission}</code>
-              {#if descriptions[permission]}<small>{descriptions[permission]}</small>{/if}
-            </label>
+<span><code>{permission}</code>
+              {#if descriptions[permission]}<small>{descriptions[permission]}</small>{/if}</span></label>
           {/each}
         </fieldset>
-        {#if errors.permissions}<p role="alert">{errors.permissions}</p>{/if}
-        <label>
-          Expires
-          <select name="expiresInDays" bind:value={expiresInDays}>
-            <option value="30">In 30 days</option>
-            <option value="90">In 90 days</option>
-            <option value={String(maxKeyDays)}>In {maxKeyDays} days</option>
-            <option value="never">Never</option>
-          </select>
-        </label>
-        {#if errors.expiresInDays}<p role="alert">{errors.expiresInDays}</p>{/if}
-        {#if errors.form}<p role="alert">{errors.form}</p>{/if}
-        <button disabled={pending || chosen.length === 0}>Create key</button>
+        {#if errors.permissions}<Alert variant="danger">{errors.permissions}</Alert>{/if}
+        <Field label="Expires">
+          {#snippet children({ id, describedby, invalid })}
+            <select {id} aria-describedby={describedby} aria-invalid={invalid || undefined} name="expiresInDays" bind:value={expiresInDays}>
+              <option value="30">In 30 days</option>
+              <option value="90">In 90 days</option>
+              <option value={String(maxKeyDays)}>In {maxKeyDays} days</option>
+              <option value="never">Never</option>
+            </select>
+          {/snippet}
+        </Field>
+        {#if errors.expiresInDays}<Alert variant="danger">{errors.expiresInDays}</Alert>{/if}
+        {#if errors.form}<Alert variant="danger">{errors.form}</Alert>{/if}
+        <Button type="submit" variant="primary" disabled={pending || chosen.length === 0}>Create key</Button>
       </form>
     {/if}
-  </section>
+  </Card>
 
-  {#if revokeError}<p role="alert">{revokeError}</p>{/if}
+  {#if revokeError}<Alert variant="danger">{revokeError}</Alert>{/if}
 
-  <section>
-    <h2>Your keys</h2>
+  <Card title="Your keys" level={2}>
     {#if userKeys.length === 0}
       <p>You have no keys.</p>
     {:else}
-      <ul>
+      <ul class="rows">
         {#each userKeys as key (key.id)}
           <li>
-            <strong>{key.name}</strong> <code>{key.start}…</code> in {orgName(key.orgId)}:
+            <div>
+              <strong>{key.name}</strong> <code>{key.start}…</code> in {orgName(key.orgId)}:
             {key.permissions.join(", ")}. Created {key.createdAt}{key.expiresAt
               ? `, expires ${key.expiresAt}`
               : ", never expires"}{key.lastUsedAt ? `, last used ${key.lastUsedAt}` : ""}.
-            <button onclick={() => revoke(key.id)}>Revoke</button>
+            </div>
+            <Button variant="danger" size="sm" onclick={() => revoke(key.id)}>Revoke</Button>
           </li>
         {/each}
       </ul>
     {/if}
-  </section>
+  </Card>
 
   {#if orgs.some((o) => o.canManageKeys)}
-    <section>
-      <h2>Organization keys</h2>
+    <Card title="Organization keys" level={2}>
       {#if orgKeys.length === 0}
         <p>No organization keys.</p>
       {:else}
-        <ul>
+        <ul class="rows">
           {#each orgKeys as key (key.id)}
             <li>
-              <strong>{key.name}</strong> <code>{key.start}…</code> for {orgName(key.orgId)}:
+              <div>
+                <strong>{key.name}</strong> <code>{key.start}…</code> for {orgName(key.orgId)}:
               {key.permissions.join(", ")}. Created {key.createdAt}{key.expiresAt
                 ? `, expires ${key.expiresAt}`
                 : ", never expires"}{key.lastUsedAt ? `, last used ${key.lastUsedAt}` : ""}.
-              <button onclick={() => revoke(key.id)}>Revoke</button>
+              </div>
+              <Button variant="danger" size="sm" onclick={() => revoke(key.id)}>Revoke</Button>
             </li>
           {/each}
         </ul>
       {/if}
-    </section>
+    </Card>
   {/if}
 
-  <section>
-    <h2>Recent key activity</h2>
+  <Card title="Recent key activity" level={2}>
     {#if activity.length === 0}
       <p>Nothing yet.</p>
     {:else}
-      <ul>
+      <ul class="rows">
         {#each activity as entry, index (index)}
           <li>
             {entry.createdAt}: {entry.action === "api_key.create" ? "created" : "revoked"}
@@ -207,5 +209,5 @@
         {/each}
       </ul>
     {/if}
-  </section>
-</main>
+  </Card>
+</AppShell>

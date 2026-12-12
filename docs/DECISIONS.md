@@ -642,3 +642,16 @@ section 4.
   the device grant is not enabled, and `smoke-p3.ts` is the only public client and sends
   `resource`. Open registration is not deployed, so no older code or refresh token without
   an audience exists.
+
+## 2026-12-12: the auth server template uses the KIFF UI kit (D58)
+
+- `apps/auth-server` depends on `@kiffcollective/ui`, installed from GitHub at commit
+  `42c724faa44a540b992fc6f5421efa6ade20d77d` because it is not on npm. This is an exact pin;
+  move to a released version when there is one.
+- Presentation only: forms, field names, actions and server code did not change. Choice
+  controls and selects stay native, so the forms that work without JavaScript still do.
+- No theme toggle. The pages follow the device's light or dark setting, so the kit's
+  inline `<head>` script is not needed and a deployer can add a strict CSP.
+- **Open: licence.** The kit is AGPL-3.0-or-later and this repository is MIT. A copy of the
+  template that ships the kit takes on the AGPL's terms for it. The maintainer decides
+  whether to accept that, or to license the kit for this use, before merging.
