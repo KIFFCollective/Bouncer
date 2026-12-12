@@ -512,7 +512,7 @@ out. Tax and legal points (section 8) are open items for later.
 ## 11. Sources
 
 Bouncer: `docs/SPEC.md`, `docs/DECISIONS.md`, `docs/TECH_STACK.md`, `docs/roadmap/v1.md`,
-`packages/core/src`, `packages/kit/src`. Apps (read-only): `X:/X/KIFF/hoard/docs/SPEC.md`,
+`packages/core/src`, `packages/kit/src`. Apps (read-only): `hoard/docs/SPEC.md`,
 `hoard/docs/DECISIONS.md`, `hoard/docs/roadmap/mcp.md`, `paparazzi/docs/SPEC.md`,
 `paparazzi/docs/roadmap/v1.md`, `postarella/docs/SPEC.md`. Void 1.4.0 docs in
 Paparazzi's `node_modules/void/docs/reference/api/resources.md` (`void/limits`).

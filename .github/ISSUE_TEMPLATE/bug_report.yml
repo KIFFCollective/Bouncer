@@ -1,0 +1,32 @@
+name: Bug report
+description: Something does not work as the README or the docs say.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: >
+        Security problems go through the Security tab instead (see SECURITY.md). Remove
+        tokens, passwords, keys, cookies and email addresses from anything you paste.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what happened instead.
+    validations:
+      required: true
+  - type: dropdown
+    id: part
+    attributes:
+      label: Part
+      multiple: true
+      options: [core, kit, auth-server, billing-server, demo-app, docs]
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      description: The package version, or the output of `git rev-parse --short HEAD`.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error text or logs
+      render: text
