@@ -1,6 +1,11 @@
 {
   "name": "bouncer",
   "private": true,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/KIFFCollective/Bouncer.git"
+  },
   "type": "module",
   "packageManager": "pnpm@12.16.1",
   "engines": {

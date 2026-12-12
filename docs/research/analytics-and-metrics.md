@@ -403,10 +403,10 @@ this.
 
 ## Sources
 
-- KIFF specs (read only): `X:/X/KIFF/hoard/docs/SPEC.md`, `X:/X/KIFF/paparazzi/docs/SPEC.md`,
-  `X:/X/KIFF/postarella/docs/SPEC.md`, this repo's `docs/SPEC.md` and
-  `docs/roadmap/usage.md` (commit e86ad13), `X:/X/KIFF/kiff-ui/README.md`,
-  `X:/X/KIFF/BetterWatchLater/manifest.json`, Void 1.13.0 docs in `hoard/node_modules/void/docs`.
+- KIFF specs (read only): `hoard/docs/SPEC.md`, `paparazzi/docs/SPEC.md`,
+  `postarella/docs/SPEC.md`, this repo's `docs/SPEC.md` and
+  `docs/roadmap/usage.md` (commit e86ad13), `kiff-ui/README.md`,
+  `BetterWatchLater/manifest.json`, Void 1.13.0 docs in `hoard/node_modules/void/docs`.
 - Sundo: [home](https://sundo.gs/), [agents.md](https://sundo.gs/agents.md),
   [core](https://sundo.gs/docs/core.md), [analytics app](https://sundo.gs/docs/apps/analytics.md),
   [pricing](https://sundo.gs/pricing), [free licence](https://sundo.gs/account/license.md),
