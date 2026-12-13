@@ -1,0 +1,94 @@
+# @kiffcollective/bouncer-metrics
+
+**Metrics are off unless you turn them on.** With no configuration this package records
+nothing, makes no network call and needs no Cloudflare resource. No KIFF endpoint exists in
+it: what you turn on writes only to your own account.
+
+No runtime dependencies. ESM only. The package name is not final and it is not published
+to npm.
+
+## The two switches
+
+Both are needed.
+
+1. The variable `KIFF_METRICS` names the provider.
+2. The provider's resource exists.
+
+| `KIFF_METRICS`     | Resource                           | Where data goes               |
+| ------------------ | ---------------------------------- | ----------------------------- |
+| unset or `off`     | none                               | nowhere                       |
+| `console`          | none                               | the log, for local use        |
+| `analytics-engine` | Analytics Engine binding `METRICS` | your Analytics Engine dataset |
+
+A provider without its resource, or an unknown provider, records nothing and sets
+`sink.problem`. Show that on your health route.
+
+To use Analytics Engine, enable it on your Cloudflare account, then add the binding in your
+own deployment's `void.config.ts`, never in the committed default (a deploy fails with code
+10089 on an account without it):
+
+```ts
+cloudflare: {
+  analytics_engine_datasets: [{ binding: "METRICS", dataset: "my_app_events" }],
+},
+```
+
+```sh
+void secret put KIFF_METRICS   # value: analytics-engine
+```
+
+## Use
+
+```ts
+import { createMetrics, defineCatalog } from "@kiffcollective/bouncer-metrics";
+
+export const catalog = defineCatalog({
+  job_finished: { props: ["status", "format"], value: "duration_ms" },
+});
+
+const metrics = createMetrics(env, catalog, { consent: "unknown" });
+metrics.record({ name: "job_finished", props: { status: "ok", format: "png" }, value: 812 });
+ctx.waitUntil(metrics.flush());
+```
+
+- `consent: "denied"` records nothing. Reading `Sec-GPC`, `DNT` or an account setting and
+  passing the answer is the app's job.
+- Only declared events and props are kept. Never declare free text, ids, emails, IP
+  addresses, file names or content. `defineCatalog` refuses some such names, but it cannot
+  see what a value holds.
+- Pass `strict: true` in your tests and `record` throws on anything outside the catalog,
+  even while metrics are off. Without it the event or prop is dropped silently.
+- In Analytics Engine the event name is `index1`, props are `blob1` onwards in catalog
+  order, and the value is `double1`. Append new props at the end of a list.
+- Analytics Engine samples at high volume, so count with `SUM(_sample_interval)`, not
+  `COUNT()`.
+- For separate product and operational datasets, bind two datasets and give each sink its
+  own catalog:
+  `createMetrics({ KIFF_METRICS: env.KIFF_METRICS, METRICS: env.METRICS_OPS }, opsCatalog)`.
+- Billing usage does not go through this package.
+
+## CI checks to copy into your app
+
+1. Run the whole test suite with `KIFF_METRICS` unset and outbound fetch blocked. See
+   [`test/block-network.ts`](test/block-network.ts): it counts calls, so a swallowed error
+   still fails the test.
+2. The committed `void.config.ts` declares no `analytics_engine_datasets` and no collector
+   URL.
+3. After the build, no collector host appears in the Worker or client bundle.
+4. With metrics off, rendered HTML has no tracker `<script>` and the CSP names no collector
+   host.
+
+For 2 and 3, from the app's directory after `build` (Void writes its build to
+`.cloudflare/output`; a missing directory must fail the check, not pass it):
+
+```sh
+if grep -nE 'analytics_engine_datasets|KIFF_METRICS_ENDPOINT' void.config.ts; then exit 1; fi
+test -d .cloudflare/output
+if grep -rnE --exclude='*.map' 'cloudflareinsights\.com|plausible\.io' .cloudflare/output; then exit 1; fi
+```
+
+Add your own collector's host to the pattern if you use one. Check 4 is a test in your app.
+
+## License
+
+MIT

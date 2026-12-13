@@ -16,6 +16,7 @@ things. The three apps are templates that you copy and deploy yourself.
 | ------------------------------ | ------------------------------------------------ |
 | `@kiffcollective/bouncer-core` | Types, permission manifest format and merge, claim names |
 | `@kiffcollective/bouncer-kit`  | `verify()`, `can()`, Hono middleware             |
+| `packages/metrics`             | Opt-in metrics, off by default (not published)   |
 | `apps/auth-server`             | Template auth server (Void + Better Auth + D1)   |
 | `apps/demo-app`                | Example app using the kit                        |
 | `apps/billing-server`          | Template billing server: plans and usage (D31)   |

@@ -768,10 +768,11 @@ choices. Choosing one is an open operator decision, taken before milestone U3.
 - (Settled in U1: Void 1.12.2 supports app-defined Durable Objects, so D39's upgrade
   path exists. See `docs/DECISIONS.md`.)
 
-## 19. Metrics (planned)
+## 19. Metrics
 
-Status: accepted by the operator 2026-12-09 as planning only (D40 to D48). Not in v1.
-Nothing is built. Milestones in `docs/roadmap/metrics.md`; research, candidate comparison
+Status: accepted by the operator 2026-12-09 (D40 to D48). Not in v1. The package
+(`packages/metrics`, stage S1) is built; no app uses it and it is not published.
+Milestones in `docs/roadmap/metrics.md`; research, candidate comparison
 (Sundo, Traks, Cloudflare products), code shapes and per-app events in
 `docs/research/analytics-and-metrics.md`. Nothing here changes `verify()`, `can()`,
 `Principal`, the credential formats or the usage ledger.
@@ -788,8 +789,9 @@ Nothing is built. Milestones in `docs/roadmap/metrics.md`; research, candidate c
 
 ### Package shape (not final)
 
-- `MetricsSink { enabled; record(event); flush() }`. `record` never throws and never
-  awaits; `flush` runs through `ctx.waitUntil`.
+- `MetricsSink { enabled; problem?; record(event); flush() }`. `record` never awaits and
+  never throws, except under the test-only `strict` option, which throws on anything
+  outside the catalog; `flush` runs through `ctx.waitUntil`.
 - `createMetrics(env, catalog, { consent })` returns `noopSink` unless `KIFF_METRICS`
   names a provider and its resource exists. A provider without its resource returns a
   disabled sink and reports it on the app's health route; it never crashes the app.
