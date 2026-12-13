@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import manifest from "../package.json" with { type: "json" };
-import { createMetrics, defineCatalog, type MetricEvent, noopSink } from "../src/index.ts";
+import {
+  type Catalog,
+  createMetrics,
+  defineCatalog,
+  type MetricEvent,
+  noopSink,
+} from "../src/index.ts";
 
 const catalog = defineCatalog({
   job_finished: { props: ["status", "format", "cached"], value: "duration_ms" },
@@ -51,6 +57,27 @@ describe("off", () => {
     expect(METRICS.writeDataPoint).not.toHaveBeenCalled();
   });
 
+  it.each(["denied", "Denied", "DENIED", " denied", "no", "", true, false, 0, null, {}])(
+    "records nothing for the consent value %o",
+    (consent) => {
+      const { METRICS, sink } = on(dataset(), { consent });
+      expect(sink.enabled).toBe(false);
+      sink.record(event);
+      expect(METRICS.writeDataPoint).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(["granted", "unknown", undefined])("records for the consent value %o", (consent) => {
+    const { METRICS, sink } = on(dataset(), { consent });
+    sink.record(event);
+    expect(METRICS.writeDataPoint).toHaveBeenCalledOnce();
+  });
+
+  it("ignores a bad catalog", () => {
+    const bad = defineCatalog({ e: { props: ["user_id"] } });
+    expect(createMetrics({}, bad)).toBe(noopSink);
+  });
+
   it.each([
     ["no binding", { KIFF_METRICS: "analytics-engine" }],
     ["a binding that is a string", { KIFF_METRICS: "analytics-engine", METRICS: "events" }],
@@ -99,6 +126,10 @@ describe("analytics-engine", () => {
       blobs: ["", "png", ""],
       doubles: [],
     });
+  });
+
+  it("does not throw on an event that is not an object", () => {
+    expect(() => on().sink.record(null as unknown as MetricEvent)).not.toThrow();
   });
 
   it("does not throw when the binding does", () => {
@@ -164,19 +195,67 @@ describe("catalog rules", () => {
     });
   });
 
-  it.each(["orgId", "org_id", "user-id", "principalId", "email", "ip", "idempotency_key"])(
-    "refuses a prop named %s",
-    (prop) => {
-      expect(() => defineCatalog({ e: { props: [prop] } })).toThrow("may not have a prop");
-    },
-  );
+  // Raw objects, not `defineCatalog`: the rules hold however the catalog was built.
+  const refused = [
+    "orgId",
+    "org_id",
+    "user-id",
+    "user.id",
+    "userid",
+    "userEmail",
+    "emailAddress",
+    "username",
+    "accountId",
+    "sessionId",
+    "principalId",
+    "remoteIp",
+    "clientIP",
+    "ip",
+    "IPAddress",
+    "ledgerKey",
+    "idempotency_key",
+    "mail",
+    "job_ids",
+    "requestUUID",
+  ];
+  const badCatalogs: [string, Catalog][] = [
+    ...refused.map((name): [string, Catalog] => [`a prop ${name}`, { e: { props: [name] } }]),
+    ...refused.map((name): [string, Catalog] => [`an event ${name}`, { [name]: {} }]),
+    ["a value named for an id", { e: { value: "userId" } }],
+    ["an id in an event name", { job_finished_9912: {} }],
+    ["an empty name", { "": {} }],
+    ["a long name", { ["x".repeat(97)]: {} }],
+    ["a prop listed twice", { e: { props: ["a", "a"] } }],
+    ["too many props", { e: { props: Array.from({ length: 21 }, (_, i) => `p${i}`) } }],
+  ];
 
-  it("refuses names and prop lists that cannot be stored", () => {
-    expect(() => defineCatalog({ "": {} })).toThrow("event name");
-    expect(() => defineCatalog({ ["x".repeat(97)]: {} })).toThrow("event name");
-    expect(() => defineCatalog({ e: { props: ["a", "a"] } })).toThrow("twice");
-    const many = Array.from({ length: 21 }, (_, i) => `p${i}`);
-    expect(() => defineCatalog({ e: { props: many } })).toThrow("more than 20");
+  it.each(badCatalogs)("never writes %s", (_, bad) => {
+    const METRICS = dataset();
+    const env = { KIFF_METRICS: "analytics-engine", METRICS };
+    const sink = createMetrics(env, bad);
+    expect(sink.problem).toBeTruthy();
+    for (const [name, { props = [], value }] of Object.entries(bad)) {
+      sink.record({
+        name,
+        props: Object.fromEntries(props.map((prop) => [prop, "x"])),
+        ...(value === undefined ? {} : { value: 991 }),
+      });
+    }
+    expect(METRICS.writeDataPoint).not.toHaveBeenCalled();
+    expect(() => createMetrics(env, bad, { strict: true })).toThrow(/^metrics: /);
+    expect(() => createMetrics({}, bad, { strict: true })).toThrow(/^metrics: /);
+  });
+
+  it("still records the events that keep the rules", () => {
+    const METRICS = dataset();
+    const mixed = {
+      job_finished: { props: ["status", "source_kind", "via", "shipped", "zip", "paid"] },
+      e: { props: ["email"] },
+    };
+    const sink = createMetrics({ KIFF_METRICS: "analytics-engine", METRICS }, mixed);
+    sink.record({ name: "job_finished" });
+    sink.record({ name: "e", props: { email: "x" } });
+    expect(METRICS.writeDataPoint).toHaveBeenCalledOnce();
   });
 });
 

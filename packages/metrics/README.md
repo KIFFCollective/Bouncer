@@ -9,7 +9,7 @@ to npm.
 
 ## The two switches
 
-Both are needed.
+`console` needs only the first. `analytics-engine` needs both.
 
 1. The variable `KIFF_METRICS` names the provider.
 2. The provider's resource exists.
@@ -51,13 +51,24 @@ metrics.record({ name: "job_finished", props: { status: "ok", format: "png" }, v
 ctx.waitUntil(metrics.flush());
 ```
 
-- `consent: "denied"` records nothing. Reading `Sec-GPC`, `DNT` or an account setting and
-  passing the answer is the app's job.
+- Only `consent: "granted"`, `"unknown"` or no consent records anything. Every other value
+  records nothing. Reading `Sec-GPC`, `DNT` or an account setting and passing the answer is
+  the app's job.
 - Only declared events and props are kept. Never declare free text, ids, emails, IP
-  addresses, file names or content. `defineCatalog` refuses some such names, but it cannot
-  see what a value holds.
-- Pass `strict: true` in your tests and `record` throws on anything outside the catalog,
-  even while metrics are off. Without it the event or prop is dropped silently.
+  addresses, file names or content.
+- `createMetrics` does not record an event whose name, prop names or value name point at an
+  id, email, IP, user, account, organization, session, principal or ledger (`userId`,
+  `emailAddress`, `session_count`), or contain four digits in a row. It sets `sink.problem`.
+  This reads names only: it cannot see what a value holds, so never pass an id as a value.
+- A string prop over 96 bytes is dropped. An event takes at most 20 props.
+- Pass `strict: true` in your tests: `createMetrics` throws on a catalog that breaks the
+  rules and `record` throws on anything outside it, even while metrics are off. Without it
+  the event or prop is dropped, and nothing throws.
+- **At most 250 data points per invocation.** Analytics Engine drops the rest without
+  saying so, and this package does not count them. Make one sink per invocation and do not
+  record inside unbounded loops.
+- `console` is for local use. Set on a deployed Worker, it sends events to Workers Logs
+  (kept 7 days) instead of a dataset.
 - In Analytics Engine the event name is `index1`, props are `blob1` onwards in catalog
   order, and the value is `double1`. Append new props at the end of a list.
 - Analytics Engine samples at high volume, so count with `SUM(_sample_interval)`, not
@@ -69,8 +80,9 @@ ctx.waitUntil(metrics.flush());
 
 ## CI checks to copy into your app
 
-1. Run the whole test suite with `KIFF_METRICS` unset and outbound fetch blocked. See
-   [`test/block-network.ts`](test/block-network.ts): it counts calls, so a swallowed error
+1. Run the whole test suite with `KIFF_METRICS` unset and outbound fetch blocked. Copy
+   [`test/block-network.ts`](https://github.com/KIFFCollective/Bouncer/blob/main/packages/metrics/test/block-network.ts)
+   from the repository (the package does not ship it): it counts calls, so a swallowed error
    still fails the test.
 2. The committed `void.config.ts` declares no `analytics_engine_datasets` and no collector
    URL.

@@ -192,9 +192,9 @@ VERIFY items. Each one gets a `docs/DECISIONS.md` line when checked.
 - [x] **[Agent]** Usage and billing U0 (SPEC 18, D39): VERIFY in the Void docs whether an
       app can define its own Durable Object class. It can (DECISIONS).
 - [x] **[Agent]** Usage and billing U1: the billing server with the manual adapter.
-- [x] **[Agent]** Metrics S1 (SPEC 19, `docs/roadmap/metrics.md`): `packages/metrics`
-      with the no-op, console and Analytics Engine sinks, the catalog and the no-network
-      tests. Built under the proposed name.
+- [ ] **[Agent]** Metrics S1 (SPEC 19, `docs/roadmap/metrics.md`): `packages/metrics` is
+      built under the proposed name. Open: the "Done when" needs an app with no outbound
+      call and a write to real Analytics Engine (S2).
 - [ ] Metrics: the operator confirms the package name (D44). It is `private` until then,
       and publishing it also needs adding to the release workflow.
 - [x] **[Agent]** Metrics: VERIFY before S1 whether Analytics Engine samples data at high

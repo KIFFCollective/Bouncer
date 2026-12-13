@@ -5,7 +5,7 @@ linking, section 17) and D54 to D56 (Paparazzi sign-in, P3). M0 to M4 done, M6 S
 and S5 done, P3 done (see `docs/roadmap/v1.md`).
 Usage and billing (section 18, D29 to D39) is accepted as planning only, outside v1
 (`docs/roadmap/usage.md`).
-Metrics (section 19, D40 to D48) is accepted as planning only, outside v1
+Metrics (section 19, D40 to D48) is outside v1; its package is built and unused
 (`docs/roadmap/metrics.md`).
 
 ## 1. Purpose
@@ -790,11 +790,20 @@ Milestones in `docs/roadmap/metrics.md`; research, candidate comparison
 ### Package shape (not final)
 
 - `MetricsSink { enabled; problem?; record(event); flush() }`. `record` never awaits and
-  never throws, except under the test-only `strict` option, which throws on anything
-  outside the catalog; `flush` runs through `ctx.waitUntil`.
-- `createMetrics(env, catalog, { consent })` returns `noopSink` unless `KIFF_METRICS`
-  names a provider and its resource exists. A provider without its resource returns a
-  disabled sink and reports it on the app's health route; it never crashes the app.
+  never throws; `flush` runs through `ctx.waitUntil`.
+- `createMetrics(env, catalog, { consent, strict })` returns a sink that records nothing
+  unless `KIFF_METRICS` names a provider, any resource that provider needs exists
+  (`console` needs none), and consent is `granted`, `unknown` or not given. Any other
+  consent value records nothing. A missing resource or unknown provider gives a disabled
+  sink with `problem`, for the app's health route; it never crashes the app.
+- An undeclared event, prop or value is dropped, as is a string over 96 bytes. An event
+  whose definition names an id, email, IP, user, account, organization, session, principal
+  or ledger, or breaks the size limits, is not recorded, and `problem` says so. `strict` is
+  for tests only: it throws instead, also while metrics are off.
+- `defineCatalog` only types the catalog, so a bad one cannot stop a deployment that has
+  metrics off.
+- Analytics Engine keeps at most 250 data points per invocation. The package does not
+  count them.
 - Sinks: `console`, `analytics-engine` (binding `METRICS`), later `plausible` (endpoint
   `KIFF_METRICS_ENDPOINT`, covers Traks and Plausible).
 - Each app declares a catalog of events with allowlisted props. No free text, user ids,

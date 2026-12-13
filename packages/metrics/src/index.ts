@@ -37,7 +37,7 @@ export type Catalog = Readonly<Record<string, EventDefinition>>;
 export type Consent = "granted" | "denied" | "unknown";
 
 export interface MetricsOptions {
-  /** The person's answer. `denied` records nothing. */
+  /** The person's answer. Only `granted`, `unknown` or leaving it out records anything. */
   consent?: Consent;
   /**
    * For tests: `record` throws on anything outside the catalog, also while metrics are off.
@@ -52,40 +52,67 @@ const MAX_NAME_BYTES = 96;
 // Ours, not Cloudflare's: a prop is a short label, and a long string is likely free text.
 const MAX_VALUE_BYTES = 96;
 
-// D47 and SPEC 19: these never belong in metrics. A guard against slips, matched on the
-// name only; it cannot see what a prop actually holds.
-const FORBIDDEN_PROPS = new Set([
-  "email",
-  "idempotencykey",
-  "ip",
-  "ipaddress",
-  "orgid",
-  "organizationid",
-  "principalid",
-  "userid",
-]);
+// D47 and SPEC 19: ids, people, organizations and sessions never belong in metrics. A guard
+// against slips that reads declared names only; it cannot see what a value holds. Names are
+// split into words at camelCase and punctuation, so `userId` and `user.email` are caught.
+const FORBIDDEN_WORD =
+  /^(?:(?:e?mail|ip|ipv4|ipv6|id|uid|uuid|guid|org)s?|(?:client|remote)(?:id|ip)s?)$/;
+// Also caught when run together with what follows, as in `username` or `accountid`.
+const FORBIDDEN_START =
+  /^(?:email|user|account|session|principal|ledger|organi[sz]ation|orgid|ipaddr|idempotency)/;
+// A long number in a name is an id that was built into it.
+const LONG_NUMBER = /\d{4}/;
+
+const forbidden = (name: string): boolean =>
+  LONG_NUMBER.test(name) ||
+  name
+    .replaceAll(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replaceAll(/([A-Z])([A-Z][a-z])/g, "$1 $2")
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .some((word) => FORBIDDEN_WORD.test(word) || FORBIDDEN_START.test(word));
 
 const byteLength = (text: string): number => new TextEncoder().encode(text).length;
 
-/** Checks the app's event list once, at startup. A bad catalog is a bug, so it throws. */
-export function defineCatalog<const C extends Catalog>(catalog: C): C {
-  for (const [name, { props = [] }] of Object.entries(catalog)) {
-    if (name === "" || byteLength(name) > MAX_NAME_BYTES) {
-      throw new Error(`metrics: event name "${name}" must be 1 to ${MAX_NAME_BYTES} bytes`);
-    }
-    if (props.length > MAX_PROPS) {
-      throw new Error(`metrics: event "${name}" has more than ${MAX_PROPS} props`);
-    }
-    if (new Set(props).size !== props.length) {
-      throw new Error(`metrics: event "${name}" lists a prop twice`);
-    }
-    for (const prop of props) {
-      if (FORBIDDEN_PROPS.has(prop.toLowerCase().replaceAll(/[_-]/g, ""))) {
-        throw new Error(`metrics: event "${name}" may not have a prop named "${prop}"`);
-      }
-    }
+/** Why an event's definition cannot be recorded, or `undefined` if it can. */
+function definitionProblem(name: string, definition: EventDefinition): string | undefined {
+  const { props = [], value } = definition;
+  if (name === "" || byteLength(name) > MAX_NAME_BYTES) {
+    return `event name "${name}" must be 1 to ${MAX_NAME_BYTES} bytes`;
   }
+  if (forbidden(name)) return `event name "${name}" is not allowed`;
+  if (props.length > MAX_PROPS) return `event "${name}" has more than ${MAX_PROPS} props`;
+  if (new Set(props).size !== props.length) return `event "${name}" lists a prop twice`;
+  const prop = props.find(forbidden);
+  if (prop !== undefined) return `event "${name}" may not have a prop named "${prop}"`;
+  if (value !== undefined && forbidden(value)) {
+    return `event "${name}" may not have a value named "${value}"`;
+  }
+  return undefined;
+}
+
+/**
+ * Types the app's event list. It checks nothing: it runs at module load, where a throw would
+ * take down a deployment that has metrics off (D45). `createMetrics` checks the catalog.
+ */
+export function defineCatalog<const C extends Catalog>(catalog: C): C {
   return catalog;
+}
+
+/**
+ * Drops events whose definition breaks a rule, so they are never written, whether or not the
+ * catalog came through `defineCatalog`. In strict mode the first one throws instead.
+ */
+function vet(catalog: Catalog, strict: boolean): { usable: Catalog; dropped: boolean } {
+  const usable = Object.entries(catalog).filter(([name, definition]) => {
+    const problem = definitionProblem(name, definition);
+    if (problem !== undefined && strict) throw new Error(`metrics: ${problem}`);
+    return problem === undefined;
+  });
+  return {
+    usable: Object.fromEntries(usable),
+    dropped: usable.length < Object.keys(catalog).length,
+  };
 }
 
 /** An event after the catalog filter. */
@@ -160,11 +187,14 @@ function liveSink(
   strict: boolean,
   write: (event: CleanEvent) => void,
 ): MetricsSink {
+  const { usable, dropped } = vet(catalog, strict);
   return {
     enabled: true,
+    // Names are left out: a health route is public.
+    ...(dropped ? { problem: "some catalog events break the rules and are not recorded" } : {}),
     record(event) {
       try {
-        const cleaned = clean(catalog, event, strict);
+        const cleaned = clean(usable, event, strict);
         if (cleaned) write(cleaned);
       } catch (error) {
         // A lost data point is acceptable; a failed request is not.
@@ -185,8 +215,11 @@ const isDataset = (binding: unknown): binding is AnalyticsEngineDataset =>
   "function";
 
 /**
- * The sink the deployer asked for. Two switches are needed: `KIFF_METRICS` names the
- * provider and the provider's resource exists (D45). Anything else records nothing.
+ * The sink the deployer asked for. `KIFF_METRICS` names the provider, and a provider that
+ * needs a resource also needs that to exist (D45). Anything else records nothing.
+ *
+ * Make one per invocation. Analytics Engine keeps at most 250 data points per invocation
+ * and drops the rest without saying so; nothing here counts them.
  */
 export function createMetrics(
   env: object,
@@ -194,8 +227,12 @@ export function createMetrics(
   { consent = "unknown", strict = false }: MetricsOptions = {},
 ): MetricsSink {
   const { KIFF_METRICS: provider, METRICS: binding } = env as Record<string, unknown>;
+  // In tests a bad catalog fails here, also while metrics are off.
+  if (strict) vet(catalog, strict);
   const off = (problem?: string) => offSink(catalog, strict, problem);
-  if (!provider || provider === "off" || consent === "denied") return off();
+  // Consent is often read at run time, so anything unexpected counts as a no.
+  const allowed = consent === "granted" || consent === "unknown";
+  if (!provider || provider === "off" || !allowed) return off();
   switch (provider) {
     case "analytics-engine":
       if (!isDataset(binding)) return off("METRICS binding missing");

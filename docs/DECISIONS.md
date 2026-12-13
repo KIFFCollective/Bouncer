@@ -655,16 +655,22 @@ section 4.
 - **Open: licence.** The kit is AGPL-3.0-or-later and this repository is MIT. A copy of the
   template that ships the kit takes on the AGPL's terms for it. The maintainer decides
   whether to accept that, or to license the kit for this use, before merging.
-- 2026-12-13: VERIFY (Cloudflare docs, Analytics Engine): it downsamples at very high
-  volume, on write and on read, per index. Queries weight by `_sample_interval`. Limits
-  per data point: 20 blobs, 20 doubles, one index of at most 96 bytes, 16 KB of blobs;
-  250 points per invocation. `writeDataPoint` needs no `await` or `waitUntil`.
-- 2026-12-13: Metrics S1 built. Choices the spec left open:
+## 2026-12-13: metrics S1
+
+- VERIFY (Cloudflare docs, Analytics Engine): it downsamples at very high volume, on write
+  and on read, per index. Queries weight by `_sample_interval`. Limits per data point: 20
+  blobs, 20 doubles, one index of at most 96 bytes, 16 KB of blobs; 250 points per
+  invocation. `writeDataPoint` needs no `await` or `waitUntil`.
+- Choices the spec left open:
   - "Never throws" and "undeclared ones throw in tests" are met by a `strict` option that
-    only tests set. It also works while metrics are off, so an app's suite can check its
-    events without sending any. Left unset, the event or prop is dropped silently.
-  - A string prop over 96 bytes is treated as outside the catalog, and `defineCatalog`
-    refuses a few prop names (ids, email, IP, idempotency key). Both guard D47 against
-    slips; neither can prove a value holds no personal data.
+    only tests set. It also works while metrics are off.
+  - `defineCatalog` checks nothing, because it runs at module load even with metrics off.
+    `createMetrics` checks the catalog: live, it skips a bad event and sets `problem`;
+    strict, it throws.
+  - The name rule reads words in event, prop and value names. It refuses some harmless
+    names (`session_count`) and cannot see what a value holds. A string prop over 96 bytes
+    is dropped.
+  - The 250 point limit is documented, not capped: a counter in the sink would stop for
+    good in an app that keeps one sink across invocations.
   - The index is the event name, so sampling is per event name. Absent props are stored as
     empty strings to keep columns in place.

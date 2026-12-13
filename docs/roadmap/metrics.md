@@ -1,7 +1,7 @@
 # Roadmap: metrics package
 
-Accepted by the operator 2026-12-09. Not part of v1. S1 is built; S2 and later
-are not started.
+Accepted by the operator 2026-12-09. Not part of v1. S1 is built but not done: see
+its open box. S2 and later are not started.
 Contract: `docs/SPEC.md` section 19 and decisions D40 to D48. Research:
 `docs/research/analytics-and-metrics.md`.
 
@@ -24,7 +24,8 @@ when off. Effort: about 3 to 4 days. Running cost: $0.
 - [x] `packages/metrics`, `@kiffcollective/bouncer-metrics` (name open), MIT, no
       dependencies, imports neither `core` nor `kit` (D44)
 - [x] `MetricsSink` interface, `noopSink`, `createMetrics(env, catalog, { consent })`
-- [x] Sinks: `console` (local development), `analytics-engine` (binding `METRICS`)
+- [ ] Sinks: `console` (local development), `analytics-engine` (binding `METRICS`). Built and
+      tested against a stand-in binding; no write to real Analytics Engine yet
 - [x] `defineCatalog`: declared events and allowlisted props only; undeclared ones throw in
       tests and are dropped in production
 - [x] Tests: no-op with an empty env; disabled sink on each misconfiguration; `consent:
@@ -36,7 +37,6 @@ when off. Effort: about 3 to 4 days. Running cost: $0.
 
 Done when: an app with no `KIFF_METRICS` makes no outbound call in its full test suite,
 and with the variable and binding set it writes a data point to Analytics Engine.
-The write is tested against a stand-in binding; a write to real Analytics Engine waits for S2.
 
 ## S2: First app (Paparazzi, KIFF-run)
 
