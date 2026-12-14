@@ -32,6 +32,12 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+const withCatalog = (catalog: unknown) => {
+  const METRICS = dataset();
+  const env = { KIFF_METRICS: "analytics-engine", METRICS };
+  return { METRICS, sink: createMetrics(env, catalog as Catalog) };
+};
+
 describe("off", () => {
   it.each([{}, { KIFF_METRICS: "" }, { KIFF_METRICS: "off" }])(
     "is the no-op for %o",
@@ -244,6 +250,146 @@ describe("catalog rules", () => {
     expect(METRICS.writeDataPoint).not.toHaveBeenCalled();
     expect(() => createMetrics(env, bad, { strict: true })).toThrow(/^metrics: /);
     expect(() => createMetrics({}, bad, { strict: true })).toThrow(/^metrics: /);
+  });
+
+  const privateFields = [
+    "sub",
+    "jwtSub",
+    "sid",
+    "jti",
+    "token",
+    "tokens",
+    "accessToken",
+    "access_token",
+    "accesstoken",
+    "password",
+    "pass_word",
+    "secret",
+    "clientSecret",
+    "apiKey",
+    "api_key",
+    "apikey",
+    "x-api-key",
+    "privateKey",
+    "cookie",
+    "memberid",
+    "memberId",
+    "ownerid",
+    "deviceId",
+    "nickname",
+    "firstName",
+    "first_name",
+    "lastName",
+    "fullName",
+    "fileName",
+    "phone",
+    "phoneNumber",
+    "home_address",
+    "birthdate",
+    "e_mail",
+  ];
+
+  it.each(privateFields)("never writes a prop or a value named %s", (name) => {
+    for (const bad of [{ e: { props: [name] } }, { e: { value: name } }]) {
+      const { METRICS, sink } = withCatalog(bad);
+      expect(sink.problem).toBeTruthy();
+      sink.record({ name: "e" });
+      expect(METRICS.writeDataPoint).not.toHaveBeenCalled();
+    }
+  });
+
+  const ordinaryFields = [
+    "status",
+    "format",
+    "source_kind",
+    "via",
+    "quality",
+    "operation",
+    "result",
+    "mode",
+    "repos",
+    "trashed",
+    "network",
+    "step",
+    "provider",
+    "credential",
+    "duration_ms",
+    "name",
+    "format_name",
+    "subtype",
+    "sub_type",
+    "submitted",
+    "sort_key",
+    "cache_key",
+    "key_kind",
+    "token_count",
+    "token_type",
+    "password_length",
+    "member_count",
+    "owner_type",
+    "cookie_consent",
+    "auth_method",
+    "is_mobile",
+    "microphone",
+    "paid",
+    "valid",
+    "side",
+  ];
+
+  const ordinaryEvents = [
+    "job_finished",
+    "job_rejected_cost",
+    "queue_wait",
+    "lfs_batch",
+    "gc_run",
+    "delivery_finished",
+    "post_scheduled",
+    "connection_setup",
+    "login",
+    "verify",
+    "upload_completed",
+    "token_refreshed",
+    "password_reset",
+    "api_key_created",
+    "phone_verified",
+  ];
+
+  it.each(ordinaryFields)("records a prop and a value named %s", (name) => {
+    for (const good of [{ e: { props: [name] } }, { e: { value: name } }]) {
+      const { METRICS, sink } = withCatalog(good);
+      expect(sink.problem).toBeUndefined();
+      sink.record({ name: "e" });
+      expect(METRICS.writeDataPoint).toHaveBeenCalledOnce();
+    }
+  });
+
+  it.each(ordinaryEvents)("records an event named %s", (name) => {
+    const { METRICS, sink } = withCatalog({ [name]: {} });
+    expect(sink.problem).toBeUndefined();
+    sink.record({ name });
+    expect(METRICS.writeDataPoint).toHaveBeenCalledOnce();
+  });
+
+  const broken: [string, unknown][] = [
+    ["a null catalog", null],
+    ["no catalog", undefined],
+    ["a catalog that is a number", 5],
+    ["a null event", { e: null }],
+    ["an event that is a string", { e: "props" }],
+    ["props that are a number", { e: { props: 5 } }],
+    ["props that are a string", { e: { props: "status" } }],
+    ["props that are null", { e: { props: null } }],
+    ["a prop that is not a string", { e: { props: [5] } }],
+    ["a value that is not a string", { e: { value: 5 } }],
+  ];
+
+  it.each(broken)("does not crash on %s", (_, bad) => {
+    const { METRICS, sink } = withCatalog(bad);
+    expect(sink.problem).toBeTruthy();
+    expect(() => sink.record({ name: "e", props: { status: "ok" } })).not.toThrow();
+    expect(METRICS.writeDataPoint).not.toHaveBeenCalled();
+    expect(createMetrics({}, bad as Catalog)).toBe(noopSink);
+    expect(() => createMetrics({}, bad as Catalog, { strict: true })).toThrow(/^metrics: /);
   });
 
   it("still records the events that keep the rules", () => {

@@ -796,10 +796,15 @@ Milestones in `docs/roadmap/metrics.md`; research, candidate comparison
   (`console` needs none), and consent is `granted`, `unknown` or not given. Any other
   consent value records nothing. A missing resource or unknown provider gives a disabled
   sink with `problem`, for the app's health route; it never crashes the app.
-- An undeclared event, prop or value is dropped, as is a string over 96 bytes. An event
-  whose definition names an id, email, IP, user, account, organization, session, principal
-  or ledger, or breaks the size limits, is not recorded, and `problem` says so. `strict` is
-  for tests only: it throws instead, also while metrics are off.
+- An undeclared event, prop or value is dropped, as is a string over 96 bytes. An event is
+  not recorded, and `problem` says so, if its definition does not match the types, breaks
+  the size limits or has a refused name. In every name: id, email, IP, user, account,
+  organization, session, principal, ledger and idempotency words, and four digits in a row.
+  In prop and value names also: words for people (member, owner, personal and file names,
+  phone, address) and for secrets (`sub`, `sid`, `jti`, token, password, secret, API key,
+  cookie), unless the name ends in a describing word such as `count` or `type`. The rule
+  reads names only: it cannot see values, and unlisted words pass (`name`, `key`, `jobid`).
+  `strict` is for tests only: it throws instead, also while metrics are off.
 - `defineCatalog` only types the catalog, so a bad one cannot stop a deployment that has
   metrics off.
 - Analytics Engine keeps at most 250 data points per invocation. The package does not

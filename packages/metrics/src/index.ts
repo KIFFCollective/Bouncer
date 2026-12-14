@@ -52,9 +52,12 @@ const MAX_NAME_BYTES = 96;
 // Ours, not Cloudflare's: a prop is a short label, and a long string is likely free text.
 const MAX_VALUE_BYTES = 96;
 
-// D47 and SPEC 19: ids, people, organizations and sessions never belong in metrics. A guard
-// against slips that reads declared names only; it cannot see what a value holds. Names are
-// split into words at camelCase and punctuation, so `userId` and `user.email` are caught.
+// D47 and SPEC 19: nothing that identifies a person or a session, and no secrets, belongs in
+// metrics. A guard against slips that reads declared names only; it cannot see what a value
+// holds, and a word it does not list passes. Names are split into words at camelCase and
+// punctuation, and neighbouring words are also read as one, so `userId` and `api_key` match.
+
+// Refused in every name: event, prop and value.
 const FORBIDDEN_WORD =
   /^(?:(?:e?mail|ip|ipv4|ipv6|id|uid|uuid|guid|org)s?|(?:client|remote)(?:id|ip)s?)$/;
 // Also caught when run together with what follows, as in `username` or `accountid`.
@@ -63,29 +66,79 @@ const FORBIDDEN_START =
 // A long number in a name is an id that was built into it.
 const LONG_NUMBER = /\d{4}/;
 
-const forbidden = (name: string): boolean =>
-  LONG_NUMBER.test(name) ||
+// Refused in prop and value names only, because those carry a value. An event name is a
+// fixed string, so `token_refreshed` or `password_reset` says nothing about anyone.
+const PRIVATE_WORD = [
+  // People.
+  /^(?:person|member|owner|author|actor|customer|visitor|subject|nickname|surname)s?$/,
+  /^(?:member|owner|author|actor|customer|visitor|person|device|subscriber|tenant)ids?$/,
+  /^(?:first|last|full|real|display|given|family|middle|maiden|legal|nick|screen|file)names?$/,
+  /^(?:(?:tele|cell|mobile)?phones?(?:number|no)?s?|mobilenumbers?|msisdn)$/,
+  /^(?:address(?:es)?|ssn|dob|birthday|birthdate)$/,
+  // Sessions and secrets.
+  /^(?:sid|jti|jwt|pwd|passphrase|bearer)s?$/,
+  /(?:token|secret|password|passwd)s?$/,
+  /(?:api|private|secret|access|signing|encryption|ssh)keys?$/,
+];
+// Ordinary as part of a name (`sub_type`, `cookie_consent`), so refused only at its end.
+const PRIVATE_LAST_WORD = /^(?:sub|cookie|cookies)$/;
+// A name ending like this describes the thing and does not carry it: `token_count`.
+const DESCRIBES = /^(?:count|kind|type|method|status|result|length)$/;
+
+const words = (name: string): string[] =>
   name
     .replaceAll(/([a-z0-9])([A-Z])/g, "$1 $2")
     .replaceAll(/([A-Z])([A-Z][a-z])/g, "$1 $2")
     .toLowerCase()
     .split(/[^a-z0-9]+/)
-    .some((word) => FORBIDDEN_WORD.test(word) || FORBIDDEN_START.test(word));
+    .filter((word) => word !== "");
+
+const withPairs = (parts: string[]): string[] => [
+  ...parts,
+  ...parts.slice(1).map((word, i) => `${parts[i]}${word}`),
+];
+
+const forbidden = (name: string): boolean =>
+  LONG_NUMBER.test(name) ||
+  withPairs(words(name)).some((word) => FORBIDDEN_WORD.test(word) || FORBIDDEN_START.test(word));
+
+/** For a prop or value name. */
+function forbiddenField(name: string): boolean {
+  if (forbidden(name)) return true;
+  const parts = words(name);
+  const last = parts.at(-1) ?? "";
+  if (DESCRIBES.test(last)) return false;
+  return (
+    PRIVATE_LAST_WORD.test(last) ||
+    withPairs(parts).some((word) => PRIVATE_WORD.some((pattern) => pattern.test(word)))
+  );
+}
 
 const byteLength = (text: string): number => new TextEncoder().encode(text).length;
 
+const isObject = (value: unknown): value is object =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
 /** Why an event's definition cannot be recorded, or `undefined` if it can. */
-function definitionProblem(name: string, definition: EventDefinition): string | undefined {
-  const { props = [], value } = definition;
+function definitionProblem(name: string, definition: unknown): string | undefined {
+  // The types already say this. A catalog that got round them must not crash a request.
+  if (!isObject(definition)) return `event "${name}" is not defined by an object`;
+  const { props = [], value } = definition as { props?: unknown; value?: unknown };
+  if (!Array.isArray(props) || !props.every((prop) => typeof prop === "string")) {
+    return `event "${name}" has props that are not a list of names`;
+  }
+  if (value !== undefined && typeof value !== "string") {
+    return `event "${name}" has a value that is not a name`;
+  }
   if (name === "" || byteLength(name) > MAX_NAME_BYTES) {
     return `event name "${name}" must be 1 to ${MAX_NAME_BYTES} bytes`;
   }
   if (forbidden(name)) return `event name "${name}" is not allowed`;
   if (props.length > MAX_PROPS) return `event "${name}" has more than ${MAX_PROPS} props`;
   if (new Set(props).size !== props.length) return `event "${name}" lists a prop twice`;
-  const prop = props.find(forbidden);
+  const prop = props.find(forbiddenField);
   if (prop !== undefined) return `event "${name}" may not have a prop named "${prop}"`;
-  if (value !== undefined && forbidden(value)) {
+  if (value !== undefined && forbiddenField(value)) {
     return `event "${name}" may not have a value named "${value}"`;
   }
   return undefined;
@@ -103,16 +156,21 @@ export function defineCatalog<const C extends Catalog>(catalog: C): C {
  * Drops events whose definition breaks a rule, so they are never written, whether or not the
  * catalog came through `defineCatalog`. In strict mode the first one throws instead.
  */
-function vet(catalog: Catalog, strict: boolean): { usable: Catalog; dropped: boolean } {
-  const usable = Object.entries(catalog).filter(([name, definition]) => {
+function vet(catalog: unknown, strict: boolean): { usable: Catalog; dropped: boolean } {
+  const reject = (problem: string): void => {
+    if (strict) throw new Error(`metrics: ${problem}`);
+  };
+  if (!isObject(catalog)) {
+    reject("the catalog is not an object");
+    return { usable: {}, dropped: true };
+  }
+  const entries = Object.entries(catalog as Catalog);
+  const usable = entries.filter(([name, definition]) => {
     const problem = definitionProblem(name, definition);
-    if (problem !== undefined && strict) throw new Error(`metrics: ${problem}`);
+    if (problem !== undefined) reject(problem);
     return problem === undefined;
   });
-  return {
-    usable: Object.fromEntries(usable),
-    dropped: usable.length < Object.keys(catalog).length,
-  };
+  return { usable: Object.fromEntries(usable), dropped: usable.length < entries.length };
 }
 
 /** An event after the catalog filter. */

@@ -56,10 +56,24 @@ ctx.waitUntil(metrics.flush());
   the app's job.
 - Only declared events and props are kept. Never declare free text, ids, emails, IP
   addresses, file names or content.
-- `createMetrics` does not record an event whose name, prop names or value name point at an
-  id, email, IP, user, account, organization, session, principal or ledger (`userId`,
-  `emailAddress`, `session_count`), or contain four digits in a row. It sets `sink.problem`.
-  This reads names only: it cannot see what a value holds, so never pass an id as a value.
+- `createMetrics` does not record an event whose definition has a refused name, and sets
+  `sink.problem`. It does the same, without throwing, for a catalog that does not match the
+  types.
+- **The name rule reads names only.** It cannot see what a value holds, so never pass an id,
+  a secret or anything a person typed as a value. Names are split at camelCase and
+  punctuation.
+
+  | Where                 | Refused                                                                                                                                                                              |
+  | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+  | event, prop and value | id, email, IP, user, account, organization, session, principal, ledger and idempotency words (`userId`, `session_count`), and four digits in a row                                   |
+  | prop and value only   | people (member, owner, customer, a first or nick name, a file name, phone, address, birth date) and secrets (`sub`, `sid`, `jti`, `token`, `password`, `secret`, `apiKey`, `cookie`) |
+
+  A prop or value name ending in `count`, `kind`, `type`, `method`, `status`, `result` or
+  `length` describes the thing, so `token_count` and `owner_type` pass the second row. Event
+  names skip that row, so `password_reset` is fine.
+
+- **What still passes:** any word not listed, such as `name`, `key`, `handle` or `login`,
+  and run-together ids outside the lists, such as `jobid`.
 - A string prop over 96 bytes is dropped. An event takes at most 20 props.
 - Pass `strict: true` in your tests: `createMetrics` throws on a catalog that breaks the
   rules and `record` throws on anything outside it, even while metrics are off. Without it

@@ -667,9 +667,10 @@ section 4.
   - `defineCatalog` checks nothing, because it runs at module load even with metrics off.
     `createMetrics` checks the catalog: live, it skips a bad event and sets `problem`;
     strict, it throws.
-  - The name rule reads words in event, prop and value names. It refuses some harmless
-    names (`session_count`) and cannot see what a value holds. A string prop over 96 bytes
-    is dropped.
+  - The name rule reads words in names, so it cannot see what a value holds, and it refuses
+    some harmless names (`session_count`). Words for people and secrets are refused in prop
+    and value names only, so that events such as `password_reset` stay usable, and not when
+    the name ends in `count`, `type` and the like. A string prop over 96 bytes is dropped.
   - The 250 point limit is documented, not capped: a counter in the sink would stop for
     good in an app that keeps one sink across invocations.
   - The index is the event name, so sampling is per event name. Absent props are stored as
