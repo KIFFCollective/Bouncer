@@ -5,7 +5,7 @@ linking, section 17) and D54 to D56 (Paparazzi sign-in, P3). M0 to M4 done, M6 S
 and S5 done, P3 done (see `docs/roadmap/v1.md`).
 Usage and billing (section 18, D29 to D39) is accepted as planning only, outside v1
 (`docs/roadmap/usage.md`).
-Metrics (section 19, D40 to D48) is accepted as planning only, outside v1
+Metrics (section 19, D40 to D48) is outside v1; its package is built and unused
 (`docs/roadmap/metrics.md`).
 
 ## 1. Purpose
@@ -768,10 +768,11 @@ choices. Choosing one is an open operator decision, taken before milestone U3.
 - (Settled in U1: Void 1.12.2 supports app-defined Durable Objects, so D39's upgrade
   path exists. See `docs/DECISIONS.md`.)
 
-## 19. Metrics (planned)
+## 19. Metrics
 
-Status: accepted by the operator 2026-12-09 as planning only (D40 to D48). Not in v1.
-Nothing is built. Milestones in `docs/roadmap/metrics.md`; research, candidate comparison
+Status: accepted by the operator 2026-12-09 (D40 to D48). Not in v1. The package
+(`packages/metrics`, stage S1) is built; no app uses it and it is not published.
+Milestones in `docs/roadmap/metrics.md`; research, candidate comparison
 (Sundo, Traks, Cloudflare products), code shapes and per-app events in
 `docs/research/analytics-and-metrics.md`. Nothing here changes `verify()`, `can()`,
 `Principal`, the credential formats or the usage ledger.
@@ -788,11 +789,26 @@ Nothing is built. Milestones in `docs/roadmap/metrics.md`; research, candidate c
 
 ### Package shape (not final)
 
-- `MetricsSink { enabled; record(event); flush() }`. `record` never throws and never
-  awaits; `flush` runs through `ctx.waitUntil`.
-- `createMetrics(env, catalog, { consent })` returns `noopSink` unless `KIFF_METRICS`
-  names a provider and its resource exists. A provider without its resource returns a
-  disabled sink and reports it on the app's health route; it never crashes the app.
+- `MetricsSink { enabled; problem?; record(event); flush() }`. `record` never awaits and
+  never throws; `flush` runs through `ctx.waitUntil`.
+- `createMetrics(env, catalog, { consent, strict })` returns a sink that records nothing
+  unless `KIFF_METRICS` names a provider, any resource that provider needs exists
+  (`console` needs none), and consent is `granted`, `unknown` or not given. Any other
+  consent value records nothing. A missing resource or unknown provider gives a disabled
+  sink with `problem`, for the app's health route; it never crashes the app.
+- An undeclared event, prop or value is dropped, as is a string over 96 bytes. An event is
+  not recorded, and `problem` says so, if its definition does not match the types, breaks
+  the size limits or has a refused name. In every name: id, email, IP, user, account,
+  organization, session, principal, ledger and idempotency words, and four digits in a row.
+  In prop and value names also: words for people (member, owner, personal and file names,
+  phone, address) and for secrets (`sub`, `sid`, `jti`, token, password, secret, API key,
+  cookie), unless the name ends in a describing word such as `count` or `type`. The rule
+  reads names only: it cannot see values, and unlisted words pass (`name`, `key`, `jobid`).
+  `strict` is for tests only: it throws instead, also while metrics are off.
+- `defineCatalog` only types the catalog, so a bad one cannot stop a deployment that has
+  metrics off.
+- Analytics Engine keeps at most 250 data points per invocation. The package does not
+  count them.
 - Sinks: `console`, `analytics-engine` (binding `METRICS`), later `plausible` (endpoint
   `KIFF_METRICS_ENDPOINT`, covers Traks and Plausible).
 - Each app declares a catalog of events with allowlisted props. No free text, user ids,

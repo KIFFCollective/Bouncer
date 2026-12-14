@@ -1,6 +1,7 @@
 # Roadmap: metrics package
 
-Planning only, accepted by the operator 2026-12-09. Not part of v1 and not started.
+Accepted by the operator 2026-12-09. Not part of v1. S1 is built but not done: see
+its open box. S2 and later are not started.
 Contract: `docs/SPEC.md` section 19 and decisions D40 to D48. Research:
 `docs/research/analytics-and-metrics.md`.
 
@@ -20,15 +21,16 @@ package (D47).
 Value: one switch for every KIFF app, off by default, with proof that nothing is sent
 when off. Effort: about 3 to 4 days. Running cost: $0.
 
-- [ ] `packages/metrics`, `@kiffcollective/bouncer-metrics` (name open), MIT, no
+- [x] `packages/metrics`, `@kiffcollective/bouncer-metrics` (name open), MIT, no
       dependencies, imports neither `core` nor `kit` (D44)
-- [ ] `MetricsSink` interface, `noopSink`, `createMetrics(env, catalog, { consent })`
-- [ ] Sinks: `console` (local development), `analytics-engine` (binding `METRICS`)
-- [ ] `defineCatalog`: declared events and allowlisted props only; undeclared ones throw in
+- [x] `MetricsSink` interface, `noopSink`, `createMetrics(env, catalog, { consent })`
+- [ ] Sinks: `console` (local development), `analytics-engine` (binding `METRICS`). Built and
+      tested against a stand-in binding; no write to real Analytics Engine yet
+- [x] `defineCatalog`: declared events and allowlisted props only; undeclared ones throw in
       tests and are dropped in production
-- [ ] Tests: no-op with an empty env; disabled sink on each misconfiguration; `consent:
+- [x] Tests: no-op with an empty env; disabled sink on each misconfiguration; `consent:
       "denied"` gives the no-op; whole suite with outbound fetch blocked; catalog rules
-- [ ] README: "Metrics are off unless you turn them on", the two switches, and the CI
+- [x] README: "Metrics are off unless you turn them on", the two switches, and the CI
       checks an app should copy (no binding or collector URL in the committed
       `void.config.ts`, no collector host in built bundles, no tracker tag in rendered HTML
       when off)

@@ -655,3 +655,23 @@ section 4.
 - **Open: licence.** The kit is AGPL-3.0-or-later and this repository is MIT. A copy of the
   template that ships the kit takes on the AGPL's terms for it. The maintainer decides
   whether to accept that, or to license the kit for this use, before merging.
+## 2026-12-13: metrics S1
+
+- VERIFY (Cloudflare docs, Analytics Engine): it downsamples at very high volume, on write
+  and on read, per index. Queries weight by `_sample_interval`. Limits per data point: 20
+  blobs, 20 doubles, one index of at most 96 bytes, 16 KB of blobs; 250 points per
+  invocation. `writeDataPoint` needs no `await` or `waitUntil`.
+- Choices the spec left open:
+  - "Never throws" and "undeclared ones throw in tests" are met by a `strict` option that
+    only tests set. It also works while metrics are off.
+  - `defineCatalog` checks nothing, because it runs at module load even with metrics off.
+    `createMetrics` checks the catalog: live, it skips a bad event and sets `problem`;
+    strict, it throws.
+  - The name rule reads words in names, so it cannot see what a value holds, and it refuses
+    some harmless names (`session_count`). Words for people and secrets are refused in prop
+    and value names only, so that events such as `password_reset` stay usable, and not when
+    the name ends in `count`, `type` and the like. A string prop over 96 bytes is dropped.
+  - The 250 point limit is documented, not capped: a counter in the sink would stop for
+    good in an app that keeps one sink across invocations.
+  - The index is the event name, so sampling is per event name. Absent props are stored as
+    empty strings to keep columns in place.
