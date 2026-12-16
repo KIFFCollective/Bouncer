@@ -33,15 +33,6 @@ Open work. **[Agent]** items a coding agent can do. **[Operator]** items need th
       adviser, settle VAT registration abroad and whether a merchant of record removes
       it, who is the seller on the invoice, refund and consumer rights terms, and the
       provider's acceptable use rules for each product (SPEC 18 open items).
-- [ ] **[Operator]** Later (metrics, SPEC 19, before a browser tracker or per-account
-      sharing goes live): with an adviser, confirm whether identifier-free server counts
-      need consent; whether cookieless trackers that hash IP and user agent daily need a
-      banner or count as personal data in the UK and EU, and whether `Sec-GPC` and `DNT`
-      are enough; what privacy notices KIFF-run services need; Cloudflare's data
-      processing terms; and browser store rules if an extension ever collected data.
-      None of these is settled (D45).
-- [ ] **[Operator]** Later (metrics S5, optional): decide whether to trial Traks, and
-      provide a separate Cloudflare account for it (D42, D43).
 - [ ] **[Operator]** Later: choose an email provider (for example Cloudflare Email or
       Resend) so invitations and email verification can be sent (DECISIONS 2026-11-08).
 - [x] **[Operator]** Outside identity linking (SPEC 17): confirm or change proposed
@@ -192,12 +183,3 @@ VERIFY items. Each one gets a `docs/DECISIONS.md` line when checked.
 - [x] **[Agent]** Usage and billing U0 (SPEC 18, D39): VERIFY in the Void docs whether an
       app can define its own Durable Object class. It can (DECISIONS).
 - [x] **[Agent]** Usage and billing U1: the billing server with the manual adapter.
-- [ ] **[Agent]** Metrics S1 (SPEC 19, `docs/roadmap/metrics.md`): `packages/metrics` is
-      built under the proposed name. Open: the "Done when" needs an app with no outbound
-      call and a write to real Analytics Engine (S2).
-- [ ] Metrics: the operator confirms the package name (D44). It is `private` until then,
-      and publishing it also needs adding to the release workflow.
-- [x] **[Agent]** Metrics: VERIFY before S1 whether Analytics Engine samples data at high
-      volume. It does (DECISIONS 2026-12-13).
-- [ ] **[Agent]** Metrics: VERIFY before S3 whether Cloudflare Web Analytics supports custom
-      events and how long it keeps data (research report, marked unverified).
