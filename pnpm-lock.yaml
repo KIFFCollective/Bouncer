@@ -309,15 +309,6 @@ importers:
         specifier: ^1.10.0
         version: 1.10.0(@types/node@26.6.6)(@vitest/ui@5.1.2)(esbuild@0.28.2)(jiti@2.7.0)(svelte@5.61.0)(tsx@4.23.15)(typescript@7.0.2)(yaml@2.9.1)
 
-  packages/metrics:
-    devDependencies:
-      typescript:
-        specifier: ^7.0.2
-        version: 7.0.2
-      vite-plus:
-        specifier: ^1.10.0
-        version: 1.10.0(@types/node@26.6.6)(@vitest/ui@5.1.2)(esbuild@0.28.2)(jiti@2.7.0)(svelte@5.61.0)(tsx@4.23.15)(typescript@7.0.2)(yaml@2.9.1)
-
 packages:
 
   '@ark/schema@0.56.8':

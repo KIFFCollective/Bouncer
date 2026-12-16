@@ -675,3 +675,11 @@ section 4.
     good in an app that keeps one sink across invocations.
   - The index is the event name, so sampling is per event name. Absent props are stored as
     empty strings to keep columns in place.
+
+## 2026-12-16: metrics moved to kiff-metrics
+
+- The maintainer decided to move `packages/metrics` to
+  [KIFFCollective/kiff-metrics](https://github.com/KIFFCollective/kiff-metrics) as `@kiffcollective/metrics`. This
+  replaces D44. The package, SPEC 19, D40 to D48, the roadmap and the research report
+  moved with it. Earlier entries here that mention them refer to that repository now.
+
