@@ -5,7 +5,7 @@ packages:
 # Vite+ replaces Vite. The override must live here: pnpm ignores overrides in child
 # package.json files.
 overrides:
-  vite: npm:@voidzero-dev/vite-plus-core@^8.4.0
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.2000
 
 # pnpm only runs dependency install scripts that are listed here (TECH_STACK trap 9.10).
 # Void's quickstart names these; it ships its own SQLite, so better-sqlite3 stays off.
