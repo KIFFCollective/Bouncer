@@ -25,7 +25,7 @@
     "@kiffcollective/ui": "github:KIFFCollective/kiff-ui#42c724faa44a540b992fc6f5421efa6ade20d77d&path:/packages/ui",
     "@void/svelte": "^1.14.0",
     "better-auth": "^1.7.30",
-    "svelte": "^5.60.2",
+    "svelte": "^5.61.0",
     "void": "^1.14.0",
     "zod": "^4.6.7"
   },
