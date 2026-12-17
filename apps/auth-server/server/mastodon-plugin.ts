@@ -39,7 +39,7 @@ import {
 } from "./mastodon-config.ts";
 import { canLink, canSignIn, type OutsideProvider } from "./outside-providers.ts";
 
-export interface MastodonPluginOptions {
+interface MastodonPluginOptions {
   /** The `mastodon` entry of AUTH_OUTSIDE_PROVIDERS, or null when it is not enabled (D23). */
   readonly provider: OutsideProvider | null;
   /** This server's origin, for the redirect URI and the app's website. */

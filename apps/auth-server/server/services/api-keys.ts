@@ -29,7 +29,7 @@ import { listMemberships, type Membership } from "./principal.ts";
 // ---------------------------------------------------------------------------------------
 // Calls into Better Auth.
 
-export type KeyCheck =
+type KeyCheck =
   | { readonly principal: Principal; readonly status: 200 }
   | { readonly principal: null; readonly status: 401 | 429 };
 
@@ -62,7 +62,7 @@ export async function verifyKey(auth: BouncerAuth, key: string): Promise<KeyChec
   return principal === null ? { principal: null, status: 401 } : { principal, status: 200 };
 }
 
-export interface CreateKeyInput {
+interface CreateKeyInput {
   readonly owner: KeyOwner;
   readonly organizationId: string;
   readonly name: string;

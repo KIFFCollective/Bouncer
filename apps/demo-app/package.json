@@ -15,7 +15,6 @@
     "postinstall": "void prepare"
   },
   "dependencies": {
-    "@kiffcollective/bouncer-core": "workspace:*",
     "@kiffcollective/bouncer-kit": "workspace:*",
     "@void/svelte": "^1.14.0",
     "svelte": "^5.60.2",

@@ -59,7 +59,7 @@ export function createAccessTokenVerifier(
  * the auth server's concern now (D49): the kit checks the `resource:action` format only,
  * because each deployment loads different manifests.
  */
-export function tokenPrincipal(payload: JWTPayload): Principal | null {
+function tokenPrincipal(payload: JWTPayload): Principal | null {
   const sub = payload.sub;
   const clientId = payload["client_id"];
   if (typeof sub !== "string" || sub === "") return null;

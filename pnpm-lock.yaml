@@ -255,9 +255,6 @@ importers:
 
   apps/demo-app:
     dependencies:
-      '@kiffcollective/bouncer-core':
-        specifier: workspace:*
-        version: link:../../packages/core
       '@kiffcollective/bouncer-kit':
         specifier: workspace:*
         version: link:../../packages/kit

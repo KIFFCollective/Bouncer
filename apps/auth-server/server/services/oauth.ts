@@ -127,12 +127,12 @@ export async function signInForAuthorization(
 }
 
 /** An app a token can be issued for: its manifest name, if it has one, and its audience. */
-export interface TokenAudience {
+interface TokenAudience {
   readonly name: string | null;
   readonly resource: string;
 }
 
-export interface ConsentRequest {
+interface ConsentRequest {
   /** The apps the token is for. */
   readonly audiences: readonly TokenAudience[];
   /**
@@ -200,7 +200,7 @@ export async function answerConsent(
 // already reads it: the session's active organization.
 
 /** One organization the person may act for, as the choice page shows it. */
-export interface OrganizationChoice {
+interface OrganizationChoice {
   readonly id: string;
   readonly name: string;
   readonly slug: string;
@@ -258,9 +258,9 @@ export async function chooseOrganization(
 // Client administration. Only the bootstrap administrator may do this; the provider's
 // `clientPrivileges` enforces it too (oauth-config.ts).
 
-export type ClientKind = "web" | "machine";
+type ClientKind = "web" | "machine";
 
-export interface CreateClientInput {
+interface CreateClientInput {
   readonly kind: ClientKind;
   readonly name: string;
   /** Web clients: where the provider may send codes. */
@@ -273,7 +273,7 @@ export interface CreateClientInput {
   readonly firstParty: boolean;
 }
 
-export interface ClientSummary {
+interface ClientSummary {
   readonly clientId: string;
   readonly name: string;
   readonly kind: ClientKind;

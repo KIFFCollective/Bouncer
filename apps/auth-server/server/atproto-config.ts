@@ -59,9 +59,9 @@ const DOH_URL = "https://cloudflare-dns.com/dns-query";
  * and goes to the localhost mock instead. Any other host is refused, so the mock can never
  * reach a real service. `.test` is reserved and never resolves (RFC 2606).
  */
-export const MOCK_ATPROTO_DOMAIN = "atproto.test";
+const MOCK_ATPROTO_DOMAIN = "atproto.test";
 /** Tells the mock which `*.atproto.test` host a request was for. */
-export const MOCK_HOST_HEADER = "x-mock-atproto-host";
+const MOCK_HOST_HEADER = "x-mock-atproto-host";
 
 /** `http://localhost`, `127.0.0.1` or `[::1]`: local development, a loopback client. */
 export function isLoopbackOrigin(origin: string): boolean {
@@ -122,7 +122,7 @@ function keyError(): AuthSettingsError {
 }
 
 /** The client metadata Bouncer gives the library for this origin. */
-export type AtprotoClientSetup =
+type AtprotoClientSetup =
   | {
       readonly kind: "confidential";
       readonly metadata: {
@@ -247,7 +247,7 @@ export function mockAtprotoFetch(mockUrl: string): typeof fetch {
   return mockFetch as typeof fetch;
 }
 
-export interface AtprotoClientOptions {
+interface AtprotoClientOptions {
   /** This server's origin, for example `https://auth.kiff.website`. */
   readonly origin: string;
   readonly keys: ClientAssertionPrivateJwk[] | null;

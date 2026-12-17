@@ -10,7 +10,7 @@ export const GRACE_MS = 7 * 24 * 60 * 60 * 1000;
 
 export type SubjectStatus = "active" | "past_due" | "canceled";
 
-export interface Subject {
+interface Subject {
   readonly planId: string | null;
   readonly status: SubjectStatus;
   readonly pastDueSince: number | null;
@@ -27,7 +27,7 @@ export async function getSubject(db: SqlDb, orgId: string): Promise<Subject | nu
 }
 
 /** The plan that grants access right now, or null. */
-export function activePlan(catalog: Catalog, subject: Subject | null, now: number) {
+function activePlan(catalog: Catalog, subject: Subject | null, now: number) {
   if (subject === null || subject.planId === null) return null;
   const inGrace =
     subject.status === "past_due" &&
@@ -44,7 +44,7 @@ export function meterKind(catalog: Catalog, meter: string): MeterKind | null {
 }
 
 /** The start of the next calendar month, UTC. */
-export function periodEnd(now: number): number {
+function periodEnd(now: number): number {
   const date = new Date(now);
   return Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 1);
 }
@@ -112,7 +112,7 @@ export function syncBalance(
   ];
 }
 
-export interface BalanceRow {
+interface BalanceRow {
   readonly meter: string;
   readonly kind: MeterKind;
   readonly grantUnits: number | null;
@@ -136,7 +136,7 @@ export async function getBalance(
     .first<BalanceRow>();
 }
 
-export function remaining(row: BalanceRow): number | null {
+function remaining(row: BalanceRow): number | null {
   if (row.grantUnits === null) return null;
   return Math.max(0, row.grantUnits + row.extraUnits - row.used - row.reserved);
 }
@@ -160,7 +160,7 @@ export function decide(
   return { ...base, reason: row.kind === "credits" ? "insufficient_credits" : "quota_exceeded" };
 }
 
-export interface Allowance {
+interface Allowance {
   readonly meter: string;
   readonly kind: MeterKind;
   readonly granted: number | null;
@@ -171,7 +171,7 @@ export interface Allowance {
   readonly resetsAt: string | null;
 }
 
-export interface Allowances {
+interface Allowances {
   readonly orgId: string;
   readonly planId: string | null;
   readonly status: SubjectStatus | null;

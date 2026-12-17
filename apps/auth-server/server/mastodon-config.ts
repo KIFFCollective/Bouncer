@@ -42,9 +42,9 @@ export function mastodonRedirectUri(origin: string): string {
  * be under this domain, and every fetch goes to the localhost mock instead. Any other host
  * is refused, so the mock can never reach a real server. `.test` never resolves (RFC 2606).
  */
-export const MOCK_MASTODON_DOMAIN = "mastodon.test";
+const MOCK_MASTODON_DOMAIN = "mastodon.test";
 /** Tells the mock which `*.mastodon.test` instance a request was for. */
-export const MOCK_MASTODON_HOST_HEADER = "x-mock-mastodon-host";
+const MOCK_MASTODON_HOST_HEADER = "x-mock-mastodon-host";
 
 /** A plain DNS host name: lowercase labels, at least one dot, no port, path or scheme. */
 const HOST_PATTERN = /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,62}$/;
@@ -89,7 +89,7 @@ export function readMastodonInstances(value: unknown, mock: boolean): string[] {
 }
 
 /** The account key (D18): the instance host and the account id. */
-export function mastodonAccountId(host: string, id: string): string {
+function mastodonAccountId(host: string, id: string): string {
   return `${host}/${id}`;
 }
 
@@ -329,7 +329,7 @@ export async function authorizationUrl(
 }
 
 /** The proven account: the key (D18) and a name for a new user. */
-export interface MastodonIdentity {
+interface MastodonIdentity {
   /** `<host>/<id>`. */
   readonly accountId: string;
   /** `@username@host`, shown as a new user's name. */

@@ -39,7 +39,7 @@ export const PERMISSION_MANIFESTS: readonly ManifestEntry[] = [
 ];
 
 /** Every accepted manifest, parsed; `manifests[0]` is Bouncer's own. */
-export interface LoadedPermissions {
+interface LoadedPermissions {
   readonly vocabulary: Vocabulary;
   readonly manifests: readonly PermissionManifest[];
 }

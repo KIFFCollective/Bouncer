@@ -6,9 +6,9 @@
 import { db, desc, eq, inArray, or } from "void/db";
 import { auditEvent } from "../../db/schema.ts";
 
-export type AuditAction = "api_key.create" | "api_key.revoke" | "identity.link" | "identity.unlink";
+type AuditAction = "api_key.create" | "api_key.revoke" | "identity.link" | "identity.unlink";
 
-export interface AuditEntry {
+interface AuditEntry {
   readonly action: AuditAction;
   readonly actorUserId: string;
   readonly orgId: string | null;
@@ -17,7 +17,7 @@ export interface AuditEntry {
   readonly detail: Readonly<Record<string, unknown>>;
 }
 
-export interface AuditRecord extends AuditEntry {
+interface AuditRecord extends AuditEntry {
   readonly createdAt: string;
 }
 

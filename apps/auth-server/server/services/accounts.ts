@@ -19,9 +19,9 @@ export class AccountError extends Error {
 /** Response headers from Better Auth (mainly `Set-Cookie`) that the page must pass on. */
 export type AuthHeaders = Headers;
 
-export type InvitableRole = "member" | "admin";
+type InvitableRole = "member" | "admin";
 
-export interface OrganizationSummary {
+interface OrganizationSummary {
   readonly id: string;
   readonly name: string;
   readonly slug: string;
@@ -30,20 +30,20 @@ export interface OrganizationSummary {
   readonly pendingInvitations: readonly InvitationSummary[];
 }
 
-export interface InvitationSummary {
+interface InvitationSummary {
   readonly id: string;
   readonly email: string;
   readonly role: string;
   readonly expiresAt: string;
 }
 
-export interface InvitationForMe {
+interface InvitationForMe {
   readonly id: string;
   readonly organizationName: string;
   readonly role: string;
 }
 
-export interface AccountOverview {
+interface AccountOverview {
   readonly user: { readonly id: string; readonly name: string; readonly email: string };
   readonly organizations: readonly OrganizationSummary[];
   readonly invitationsForMe: readonly InvitationForMe[];

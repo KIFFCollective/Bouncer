@@ -7,7 +7,7 @@ import { getSubject, meterKind, planGrant, type SubjectStatus, syncBalance } fro
 import { UsageError } from "./usage.ts";
 
 /** The app id on ledger rows the operator writes. No OAuth client has it. */
-export const OPERATOR_APP_ID = "operator";
+const OPERATOR_APP_ID = "operator";
 
 /** Only the listed auth user ids are operators. Nobody when the list is empty. */
 export function isOperator(list: string | undefined, userId: string): boolean {
@@ -128,7 +128,7 @@ export async function adjustBalance(
   }
 }
 
-export interface AuditRow {
+interface AuditRow {
   readonly createdAt: number;
   readonly action: string;
   readonly actorUserId: string;

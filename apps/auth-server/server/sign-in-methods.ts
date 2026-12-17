@@ -16,7 +16,7 @@ export const PASSWORD_PROVIDER_ID = "credential";
  * account page warns an owner who has fewer; it does not lock anyone out or block
  * creating an organization (DECISIONS 2026-12-08).
  */
-export const ROLES_NEEDING_TWO_METHODS: readonly string[] = ["owner"];
+const ROLES_NEEDING_TWO_METHODS: readonly string[] = ["owner"];
 
 export interface SignInMethod {
   /** Better Auth's account row id, which unlinking takes. */
@@ -31,7 +31,7 @@ export function methodsRequired(roles: readonly string[]): number {
   return roles.some((role) => ROLES_NEEDING_TWO_METHODS.includes(role)) ? 2 : 1;
 }
 
-export type UnlinkDecision =
+type UnlinkDecision =
   | { readonly allowed: true; readonly method: SignInMethod }
   | { readonly allowed: false; readonly reason: "not_found" | "last_method" | "role_needs_two" };
 

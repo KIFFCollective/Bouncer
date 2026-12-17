@@ -1,7 +1,7 @@
 // The provider-neutral adapter (D30, D33). Provider code lives only in this folder. A
 // provider handles money; it never decides what is allowed and never grants roles.
 
-export interface UsageRecord {
+interface UsageRecord {
   /** Idempotency key, the same on every attempt. */
   readonly id: string;
   readonly orgId: string;
@@ -17,7 +17,7 @@ export interface ProviderEvent {
   readonly customerId: string;
 }
 
-export interface ProviderSubscription {
+interface ProviderSubscription {
   readonly planId: string;
   readonly status: "active" | "past_due" | "canceled";
 }

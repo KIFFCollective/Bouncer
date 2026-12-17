@@ -15,7 +15,7 @@ import { vocabulary } from "./permissions.ts";
 /** Managing organization-owned API keys. The API key plugin checks these through roles. */
 const apiKeyActions = ["create", "read", "update", "delete"];
 
-export const statements = {
+const statements = {
   ...defaultStatements,
   apiKey: apiKeyActions,
   ...vocabulary.catalog,
