@@ -28,6 +28,24 @@ jobs:
       - run: pnpm check
       - run: pnpm build
 
+  # Ratchet: fails only on dead code, duplication or complexity that is not already in
+  # the committed baselines (fallow-baselines/). See docs/FALLOW.md.
+  fallow:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      # Scripts stay off, so run `void prepare` in each app by hand: it writes the
+      # .void/ files that fallow reads for path aliases.
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm -r --filter './apps/*' exec void prepare
+      - run: npx --yes fallow@3.58.0 --quiet
+
   # The examples are the integration tests (SPEC D11): start both apps locally and run the
   # smoke scripts against them. Nothing here calls a real third-party service.
   smoke:

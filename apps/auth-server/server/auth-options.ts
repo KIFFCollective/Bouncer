@@ -35,14 +35,14 @@ import {
 } from "./auth-settings.ts";
 
 /** Shown when invite-only sign-up refuses an address. Does not reveal whether an account exists. */
-export const SIGN_UP_REFUSED =
+const SIGN_UP_REFUSED =
   "Sign-up needs a valid invitation link for this email address. Ask an administrator for one.";
 
 /**
  * Better Auth error code for a refused sign-up. It is passed to the login page when an
  * outside sign-in is refused; the page shows one message for every failure (SPEC 17 flow 2).
  */
-export const SIGN_UP_REFUSED_CODE = "SIGN_UP_REFUSED";
+const SIGN_UP_REFUSED_CODE = "SIGN_UP_REFUSED";
 
 /**
  * Better Auth's own HTTP endpoints that start an outside sign-in or link. Off, so every

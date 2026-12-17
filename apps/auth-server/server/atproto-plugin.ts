@@ -40,7 +40,7 @@ import {
 } from "./atproto-config.ts";
 import { canLink, canSignIn, type OutsideProvider } from "./outside-providers.ts";
 
-export interface AtprotoPluginOptions {
+interface AtprotoPluginOptions {
   /** The `atproto` entry of AUTH_OUTSIDE_PROVIDERS, or null when it is not enabled (D23). */
   readonly provider: OutsideProvider | null;
   /** This server's origin, for the client id and redirect URI. */

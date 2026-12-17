@@ -1,14 +1,14 @@
 // Deployment settings for the auth server, read from the Worker env, plus the plain
 // rules that use them. Kept free of Better Auth imports so it is easy to unit test.
 
-export type SignUpMode = "invite" | "open";
+type SignUpMode = "invite" | "open";
 
 /**
  * Whether unknown clients may register themselves (RFC 7591, `POST /oauth2/register`).
  * `public` opens registration for public native clients only, with PKCE and consent
  * (Paparazzi P3); `off` keeps it admin-only. Fail closed for a template deployment.
  */
-export type OAuthDcrMode = "public" | "off";
+type OAuthDcrMode = "public" | "off";
 
 /** One audience this server mints tokens for (SPEC 11). */
 export interface OAuthResourceSetting {
@@ -47,7 +47,7 @@ export interface AuthSettings {
 }
 
 /** Long enough that guessing is hopeless; `openssl rand -base64 32` gives 44 characters. */
-export const MIN_SETUP_TOKEN_LENGTH = 32;
+const MIN_SETUP_TOKEN_LENGTH = 32;
 
 export class AuthSettingsError extends Error {
   override name = "AuthSettingsError";
@@ -215,7 +215,7 @@ export interface InvitationRecord {
   readonly expiresAt: Date | string;
 }
 
-export type SignUpDecision =
+type SignUpDecision =
   | { readonly allowed: false }
   | { readonly allowed: true; readonly emailVerified: boolean };
 

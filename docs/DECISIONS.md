@@ -683,3 +683,11 @@ section 4.
   replaces D44. The package, SPEC 19, D40 to D48, the roadmap and the research report
   moved with it. Earlier entries here that mention them refer to that repository now.
 
+
+## 2026-12-16: fallow as a CI ratchet
+
+- Fallow (3.58.0, run with `npx`, not a dependency) gates CI using committed baselines in
+  `fallow-baselines/`: dead code, duplication and complexity fail only when new. Fallow has no
+  Void plugin, so each app's Void entry points are listed in `.fallowrc.json`. `export` was
+  dropped from symbols used only in their own file, and the unused `bouncer-core` dependency
+  was removed from demo-app. See `docs/FALLOW.md`.

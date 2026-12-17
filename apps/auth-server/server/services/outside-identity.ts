@@ -21,10 +21,10 @@ export const OUTSIDE_ERROR_PARAM = "outside_error";
 const ERROR_URL = `/login?${OUTSIDE_ERROR_PARAM}=1`;
 
 /** Shown when a Bluesky handle could not be resolved. Says nothing about Bouncer accounts. */
-export const HANDLE_ERROR = "That Bluesky handle could not be found. Check it and try again.";
+const HANDLE_ERROR = "That Bluesky handle could not be found. Check it and try again.";
 
 /** Shown when a Mastodon server is not allowed or could not be reached. */
-export const INSTANCE_ERROR =
+const INSTANCE_ERROR =
   "That Mastodon server is not one this site accepts, or it could not be reached. Try again later.";
 
 /** AccountError field for a Mastodon server that is not allowed or not reachable. */

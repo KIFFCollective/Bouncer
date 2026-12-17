@@ -1,0 +1,355 @@
+{
+  "kind": "health",
+  "finding_counts": {
+    "apps/auth-server/middleware/01-oauth-gate.ts": {
+      "crap_critical": {
+        "count": 1
+      }
+    },
+    "apps/auth-server/pages/account.server.ts": {
+      "crap_high": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "apps/auth-server/pages/account.svelte": {
+      "complexity_critical": {
+        "count": 1
+      }
+    },
+    "apps/auth-server/pages/clients.svelte": {
+      "complexity_high": {
+        "count": 1
+      },
+      "crap_high": {
+        "count": 1
+      }
+    },
+    "apps/auth-server/pages/consent.server.ts": {
+      "crap_high": {
+        "count": 1
+      }
+    },
+    "apps/auth-server/pages/keys.svelte": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "apps/auth-server/pages/login.server.ts": {
+      "crap_critical": {
+        "count": 1
+      },
+      "crap_high": {
+        "count": 1
+      }
+    },
+    "apps/auth-server/pages/login.svelte": {
+      "complexity_critical": {
+        "count": 1
+      }
+    },
+    "apps/auth-server/pages/sign-up.server.ts": {
+      "crap_moderate": {
+        "count": 2
+      }
+    },
+    "apps/auth-server/pages/sign-up.svelte": {
+      "complexity_high": {
+        "count": 1
+      }
+    },
+    "apps/auth-server/routes/api/clients.ts": {
+      "crap_high": {
+        "count": 1
+      }
+    },
+    "apps/auth-server/routes/api/keys.ts": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "apps/auth-server/routes/api/principal.ts": {
+      "crap_high": {
+        "count": 1
+      }
+    },
+    "apps/auth-server/scripts/mock-atproto.ts": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "apps/auth-server/scripts/mock-mastodon.ts": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      }
+    },
+    "apps/auth-server/scripts/secrets.mjs": {
+      "complexity_critical": {
+        "count": 2
+      },
+      "crap_critical": {
+        "count": 4
+      },
+      "crap_high": {
+        "count": 2
+      },
+      "crap_moderate": {
+        "count": 7
+      }
+    },
+    "apps/auth-server/scripts/smoke-m1.ts": {
+      "crap_high": {
+        "count": 2
+      },
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "apps/auth-server/scripts/smoke-m6.ts": {
+      "complexity_critical": {
+        "count": 4
+      },
+      "crap_critical": {
+        "count": 4
+      },
+      "crap_high": {
+        "count": 2
+      },
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "apps/auth-server/server/atproto-config.ts": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "apps/auth-server/server/atproto-plugin.ts": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      }
+    },
+    "apps/auth-server/server/auth-options.ts": {
+      "crap_critical": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "apps/auth-server/server/auth-settings.ts": {
+      "complexity_high": {
+        "count": 1
+      },
+      "crap_high": {
+        "count": 1
+      }
+    },
+    "apps/auth-server/server/mastodon-plugin.ts": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      },
+      "crap_high": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "apps/auth-server/server/services/api-keys.ts": {
+      "crap_critical": {
+        "count": 1
+      },
+      "crap_high": {
+        "count": 3
+      }
+    },
+    "apps/auth-server/server/services/audit.ts": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "apps/auth-server/server/services/oauth.ts": {
+      "crap_high": {
+        "count": 1
+      }
+    },
+    "apps/auth-server/server/services/outside-identity.ts": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "apps/auth-server/server/services/sign-in-methods.ts": {
+      "crap_high": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 2
+      }
+    },
+    "apps/auth-server/server/void-auth.ts": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "apps/billing-server/pages/index.server.ts": {
+      "crap_high": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "apps/billing-server/pages/index.svelte": {
+      "complexity_high": {
+        "count": 1
+      }
+    },
+    "apps/billing-server/routes/v1/subjects/[orgId]/allowances.ts": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "apps/billing-server/scripts/smoke-u1.ts": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      },
+      "crap_high": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "apps/demo-app/scripts/smoke-m2.ts": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      },
+      "crap_high": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "apps/demo-app/scripts/smoke-m3.ts": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      },
+      "crap_high": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 2
+      }
+    },
+    "apps/demo-app/scripts/smoke-m4.ts": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      },
+      "crap_high": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "apps/demo-app/scripts/smoke-p3.ts": {
+      "complexity_critical": {
+        "count": 4
+      },
+      "crap_critical": {
+        "count": 5
+      },
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "packages/core/src/manifests.ts": {
+      "complexity_high": {
+        "count": 1
+      },
+      "complexity_moderate": {
+        "count": 2
+      },
+      "crap_high": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "packages/kit/src/access-token.ts": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "packages/kit/src/principal.ts": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "packages/kit/src/usage.ts": {
+      "crap_moderate": {
+        "count": 1
+      }
+    }
+  },
+  "runtime_coverage_findings": [],
+  "target_keys": [
+    "apps/auth-server/pages/login.server.ts:hidden coupling",
+    "apps/auth-server/server/auth-options.ts:hidden coupling",
+    "apps/auth-server/pages/account.svelte:complexity",
+    "apps/auth-server/pages/account.server.ts:hidden coupling",
+    "apps/auth-server/server/services/outside-identity.ts:hidden coupling",
+    "apps/auth-server/pages/login.svelte:complexity",
+    "apps/billing-server/pages/index.server.ts:untested risk",
+    "apps/auth-server/server/auth-settings.ts:complexity",
+    "apps/auth-server/pages/sign-up.server.ts:hidden coupling",
+    "apps/auth-server/pages/keys.svelte:complexity",
+    "apps/auth-server/pages/sign-up.svelte:complexity",
+    "apps/auth-server/scripts/secrets.mjs:untested risk",
+    "apps/auth-server/test/auth-settings.test.ts:hidden coupling",
+    "apps/demo-app/scripts/smoke-m4.ts:complexity",
+    "apps/auth-server/scripts/smoke-m6.ts:hidden coupling",
+    "apps/auth-server/scripts/mock-atproto.ts:complexity",
+    "apps/auth-server/scripts/mock-mastodon.ts:complexity",
+    "apps/auth-server/server/mastodon-plugin.ts:complexity",
+    "apps/auth-server/pages/clients.svelte:complexity",
+    "apps/billing-server/pages/index.svelte:complexity",
+    "apps/demo-app/scripts/smoke-p3.ts:complexity"
+  ],
+  "file_lines_categories": true
+}

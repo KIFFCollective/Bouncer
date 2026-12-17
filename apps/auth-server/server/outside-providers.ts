@@ -11,11 +11,11 @@ import { readMastodonInstances } from "./mastodon-config.ts";
  * instances only, server/mastodon-plugin.ts), and `mock`, a local-only provider for smoke
  * tests.
  */
-export const OUTSIDE_PROVIDER_IDS = ["google", "github", "atproto", "mastodon", "mock"] as const;
-export type OutsideProviderId = (typeof OUTSIDE_PROVIDER_IDS)[number];
+const OUTSIDE_PROVIDER_IDS = ["google", "github", "atproto", "mastodon", "mock"] as const;
+type OutsideProviderId = (typeof OUTSIDE_PROVIDER_IDS)[number];
 
 /** D23: what a provider may be used for. Linking itself arrives in M6 S2. */
-export type OutsideProviderMode = "signin" | "link" | "both";
+type OutsideProviderMode = "signin" | "link" | "both";
 
 export interface OutsideProvider {
   readonly id: OutsideProviderId;
@@ -197,7 +197,7 @@ export const OUTSIDE_CALLBACK_PATHS: ReadonlySet<string> = new Set([
  * only to the callback path, and lasts as long as Better Auth's OAuth state (ten
  * minutes). Holding the opaque id is the proof, as on the email sign-up form.
  */
-export const INVITATION_COOKIE = "bouncer_outside_invitation";
+const INVITATION_COOKIE = "bouncer_outside_invitation";
 const INVITATION_COOKIE_PATH = "/api/auth/";
 const INVITATION_COOKIE_SECONDS = 600;
 
@@ -248,7 +248,7 @@ export function readInvitationCookie(header: string | null): string | null {
  * redirect only ever feeds the public authorize endpoint, so an altered cookie gives an
  * attacker nothing they could not get by visiting that endpoint directly.
  */
-export const OAUTH_RESUME_COOKIE = "bouncer_oauth_resume";
+const OAUTH_RESUME_COOKIE = "bouncer_oauth_resume";
 const OAUTH_RESUME_COOKIE_PATH = "/login";
 const OAUTH_RESUME_COOKIE_SECONDS = 600;
 
@@ -288,13 +288,13 @@ export function readOauthResumeCookie(header: string | null): string | null {
   return null;
 }
 
-export interface OutsideInvitation {
+interface OutsideInvitation {
   readonly email: string;
   readonly status: string;
   readonly expiresAt: Date | string;
 }
 
-export type OutsideSignUpDecision =
+type OutsideSignUpDecision =
   | { readonly allowed: false }
   | { readonly allowed: true; readonly email: string };
 

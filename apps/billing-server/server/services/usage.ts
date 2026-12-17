@@ -22,7 +22,7 @@ export interface Writer {
  * A commit may exceed its reservation by one part in this many (10%). A share rather than
  * a fixed slack, so many small reservations cannot add up to a large debt.
  */
-export const OVERSHOOT_DIVISOR = 10;
+const OVERSHOOT_DIVISOR = 10;
 
 /** How far ahead of this server's clock a gauge measurement may claim to be. */
 export const MAX_SKEW_MS = 5 * 60 * 1000;
@@ -84,7 +84,7 @@ export async function check(
   return currentDecision(context, input.orgId, input.meter, grant, input.amount);
 }
 
-export interface ReserveInput {
+interface ReserveInput {
   readonly orgId: string;
   readonly meter: string;
   readonly amount: number;
@@ -93,7 +93,7 @@ export interface ReserveInput {
   readonly ref: string | null;
 }
 
-export type ReserveResult =
+type ReserveResult =
   | {
       readonly reserved: true;
       readonly reservationId: string;
@@ -378,7 +378,7 @@ export async function sweepExpired(context: UsageContext, limit = 100): Promise<
   return results.length;
 }
 
-export interface EventInput {
+interface EventInput {
   readonly id: string;
   readonly orgId: string;
   readonly meter: string;

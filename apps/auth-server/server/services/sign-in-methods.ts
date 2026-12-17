@@ -46,13 +46,13 @@ export function linkErrorUrl(invitationId: string | null, code: LinkRefusalCode)
   return accountUrl(invitationId, `${LINK_ERROR_PARAM}=1&${LINK_ERROR_CODE_PARAM}=${code}`);
 }
 
-export interface SignInMethodSummary extends SignInMethod {
+interface SignInMethodSummary extends SignInMethod {
   readonly label: string;
   /** Shown after the label: the DID for Bluesky, `<server>/<id>` for Mastodon, else nothing. */
   readonly detail: string | null;
 }
 
-export interface SignInMethodsOverview {
+interface SignInMethodsOverview {
   readonly methods: readonly SignInMethodSummary[];
   /** Providers the user may link now (D23). */
   readonly linkable: readonly ProviderButton[];

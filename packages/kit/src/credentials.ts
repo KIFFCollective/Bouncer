@@ -1,7 +1,7 @@
 import { API_KEY_PREFIX, SESSION_COOKIE } from "@kiffcollective/bouncer-core";
 
 /** The credential `verify()` acts on. Values are secrets: never log them. */
-export type Credential =
+type Credential =
   | { readonly kind: "bearer"; readonly token: string }
   | { readonly kind: "apiKey"; readonly key: string }
   /** `cookie` holds only the session cookie pairs, ready for a `Cookie` header. */
