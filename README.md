@@ -8,7 +8,8 @@ Home page: https://bouncer.kiff.website
 
 **Status:** pre-release, run by a small volunteer team. `@kiffcollective/bouncer-core` and
 `@kiffcollective/bouncer-kit` 0.1.0 are on npm. Until 1.0.0, minor versions may break
-things. The three apps are templates that you copy and deploy yourself.
+things. The auth server, demo app and billing server are templates that you copy and deploy
+yourself. The landing app is this project's home page, not a template.
 
 ![Bouncer overview: outside identity providers, the auth server, its credentials and the apps](image.png)
 
@@ -21,7 +22,7 @@ things. The three apps are templates that you copy and deploy yourself.
 | `apps/auth-server`             | Template auth server (Void + Better Auth + D1)   |
 | `apps/demo-app`                | Example app using the kit                        |
 | `apps/billing-server`          | Template billing server: plans and usage (D31)   |
-| `apps/landing`                 | The public home page, served at bouncer.kiff.website |
+| `apps/landing`                 | This project's home page at bouncer.kiff.website (not a template) |
 
 Opt-in metrics for KIFF apps are a separate package in
 [KIFFCollective/kiff-metrics](https://github.com/KIFFCollective/kiff-metrics).
@@ -309,14 +310,15 @@ repository (MIT), so check that its terms suit you before you deploy the pages.
 
 You need a Cloudflare account. The apps run on Workers with D1.
 
-The committed `void.lock.json` files and the `routes` in `void.config.ts` belong to the
-KIFF Collective deployment. Before your first deploy, in each app you deploy:
+The committed `void.lock.json` files and the `routes` in `void.config.ts` of the template
+apps (`auth-server`, `demo-app`, `billing-server`) belong to the KIFF Collective deployment.
+Before your first deploy, in each template app you deploy:
 
 1. Delete `void.lock.json`.
 2. In `void.config.ts`, replace the `routes` domain with your own, or remove `routes`.
 
-The landing page in `apps/landing` is only the project's home page. You do not need to
-deploy a copy of it.
+The landing app is the project's own home page. Its `void.lock.json` is committed and is
+meant to stay; you do not need to deploy a copy of it.
 
 Then, from the app's folder (start with `apps/auth-server`):
 

@@ -1,8 +1,3 @@
-<script lang="ts">
-  const REPO = "https://github.com/KIFFCollective/Bouncer";
-  const blob = (path: string) => `${REPO}/blob/main/${path}`;
-</script>
-
 <svelte:head>
   <title>Bouncer: shared sign-in and API access for apps on Cloudflare</title>
 </svelte:head>
@@ -17,7 +12,7 @@
         <li><a href="#status">Status</a></li>
         <li><a href="#architecture">How it fits</a></li>
         <li><a href="#self-host">Self-host</a></li>
-        <li><a href={REPO}>GitHub</a></li>
+        <li><a href="https://github.com/KIFFCollective/Bouncer">GitHub</a></li>
       </ul>
     </nav>
   </div>
@@ -36,7 +31,7 @@
       whether it may do something.
     </p>
     <p class="actions">
-      <a class="kiff-button kiff-button--primary" href={REPO}>Source on GitHub</a>
+      <a class="kiff-button kiff-button--primary" href="https://github.com/KIFFCollective/Bouncer">Source on GitHub</a>
       <a class="kiff-button kiff-button--secondary" href="#self-host">Run it yourself</a>
     </p>
   </section>
@@ -151,8 +146,8 @@
       Not goals for v1: SAML, per-object permissions (sharing a single row), and apps outside
       the Cloudflare and Void stack. The apps are templates that you copy and deploy, not a
       package you upgrade. The full list of decisions is in
-      <a href={blob("docs/SPEC.md")}>the spec</a> and
-      <a href={blob("docs/roadmap/v1.md")}>the roadmap</a>.
+      <a href="https://github.com/KIFFCollective/Bouncer/blob/main/docs/SPEC.md">the spec</a> and
+      <a href="https://github.com/KIFFCollective/Bouncer/blob/main/docs/roadmap/v1.md">the roadmap</a>.
     </p>
   </section>
 
@@ -231,7 +226,7 @@
     </p>
 
     <h3>1. Try it on your machine</h3>
-    <pre><code>git clone {REPO}.git
+    <pre><code>git clone https://github.com/KIFFCollective/Bouncer.git
 cd Bouncer
 pnpm install
 pnpm check</code></pre>
@@ -277,13 +272,13 @@ pnpm exec void secret put AUTH_SETUP_TOKEN</code></pre>
       domains under one parent domain, set as <code>AUTH_COOKIE_DOMAIN</code>. That does not
       work on <code>workers.dev</code>.
     </p>
-    <p><a href={`${REPO}#readme`}>Read the full README</a></p>
+    <p><a href="https://github.com/KIFFCollective/Bouncer#readme">Read the full README</a></p>
   </section>
 
   <section class="kiff-stack" aria-labelledby="licence">
     <h2 id="licence">Licence</h2>
     <p>
-      The repository is MIT (<a href={blob("LICENSE.md")}>LICENSE.md</a>). It is MIT on
+      The repository is MIT (<a href="https://github.com/KIFFCollective/Bouncer/blob/main/LICENSE.md">LICENSE.md</a>). It is MIT on
       purpose, because <code>core</code> and <code>kit</code> are bundled into every app that
       uses them, and a copyleft licence would bind those apps. One exception: the auth
       server's pages use the <a href="https://github.com/KIFFCollective/kiff-ui">KIFF UI kit</a>,
@@ -298,9 +293,9 @@ pnpm exec void secret put AUTH_SETUP_TOKEN</code></pre>
     <p>
       Bouncer is a <a href="https://kiff.website/projects/bouncer/">KIFF Collective</a> project:
       free software, run in the open.
-      <a href={REPO}>Source</a>,
-      <a href={`${REPO}/issues`}>issues</a>,
-      <a href={blob("SECURITY.md")}>report a vulnerability</a>.
+      <a href="https://github.com/KIFFCollective/Bouncer">Source</a>,
+      <a href="https://github.com/KIFFCollective/Bouncer/issues">issues</a>,
+      <a href="https://github.com/KIFFCollective/Bouncer/blob/main/SECURITY.md">report a vulnerability</a>.
       This page has no analytics and sets no cookies.
     </p>
   </div>
