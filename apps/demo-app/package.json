@@ -16,9 +16,9 @@
   },
   "dependencies": {
     "@kiffcollective/bouncer-kit": "workspace:*",
-    "@void/svelte": "^1.14.0",
-    "svelte": "^5.60.2",
-    "void": "^1.14.0",
+    "@void/svelte": "^1.15.0",
+    "svelte": "^5.61.0",
+    "void": "^1.15.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

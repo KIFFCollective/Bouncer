@@ -17,16 +17,16 @@
     "secrets": "node scripts/secrets.mjs"
   },
   "dependencies": {
-    "@atcute/identity-resolver": "^3.0.0",
-    "@atcute/oauth-node-client": "^3.0.0",
+    "@atcute/identity-resolver": "^3.0.1",
+    "@atcute/oauth-node-client": "^3.1.0",
     "@better-auth/api-key": "^1.7.30",
     "@better-auth/oauth-provider": "^1.7.30",
     "@kiffcollective/bouncer-core": "workspace:*",
     "@kiffcollective/ui": "github:KIFFCollective/kiff-ui#42c724faa44a540b992fc6f5421efa6ade20d77d&path:/packages/ui",
-    "@void/svelte": "^1.14.0",
+    "@void/svelte": "^1.15.0",
     "better-auth": "^1.7.30",
-    "svelte": "^5.60.2",
-    "void": "^1.14.0",
+    "svelte": "^5.61.0",
+    "void": "^1.15.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
