@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "source": {
+    "workers_dev": true,
+    "preview_urls": true,
+    "routes": [
+      {
+        "pattern": "bouncer.kiff.website",
+        "custom_domain": true
+      }
+    ]
+  },
+  "resolved": {
+    "workers_dev": true,
+    "preview_urls": true,
+    "routes": [
+      {
+        "pattern": "bouncer.kiff.website",
+        "custom_domain": true
+      }
+    ],
+    "account_id": "2410c4a296b515d5b4d9084926ecc4f2",
+    "compatibility_date": "2026-03-24",
+    "name": "landing"
+  },
+  "text": "{\n  \"workers_dev\": true,\n  \"preview_urls\": true,\n  \"routes\": [\n    {\n      \"pattern\": \"bouncer.kiff.website\",\n      \"custom_domain\": true\n    }\n  ],\n  \"account_id\": \"2410c4a296b515d5b4d9084926ecc4f2\",\n  \"compatibility_date\": \"2026-03-24\",\n  \"name\": \"landing\"\n}\n"
+}
