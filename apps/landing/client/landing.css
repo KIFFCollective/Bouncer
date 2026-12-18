@@ -55,7 +55,12 @@
 
 .prose {
   max-inline-size: 46rem;
-  padding-block: var(--kiff-space-7);
+  padding-block: var(--kiff-space-5);
+  /* Space between the sections; each section's own stack keeps the kit default. */
+  --kiff-stack-gap: var(--kiff-space-2);
+}
+.prose > section {
+  --kiff-stack-gap: var(--kiff-space-4);
 }
 .prose section {
   scroll-margin-block-start: var(--kiff-space-5);
@@ -73,7 +78,7 @@
   color: var(--kiff-text-muted);
 }
 .actions {
-  margin-block-end: var(--kiff-space-6);
+  margin-block-end: var(--kiff-space-4);
   display: flex;
   flex-wrap: wrap;
   gap: var(--kiff-space-3);
@@ -163,7 +168,7 @@ pre code {
 
 .foot {
   border-block-start: 1px solid var(--kiff-border);
-  padding-block: var(--kiff-space-6);
+  padding-block: var(--kiff-space-4);
   color: var(--kiff-text-muted);
   font-size: var(--kiff-text-sm);
 }
