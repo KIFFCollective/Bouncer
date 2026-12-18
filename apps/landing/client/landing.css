@@ -1,0 +1,175 @@
+/*
+ * This page's own styles on top of the KIFF UI kit. The page works without JavaScript: it
+ * has no menu that needs a script, and the diagram is plain SVG.
+ */
+
+.skip {
+  position: absolute;
+  inset-inline-start: var(--kiff-space-3);
+  inset-block-start: calc(-1 * var(--kiff-space-10));
+  padding: var(--kiff-space-2) var(--kiff-space-3);
+  background: var(--kiff-surface-raised);
+  border: 1px solid var(--kiff-border-strong);
+  border-radius: var(--kiff-radius-md);
+  z-index: var(--kiff-z-toast);
+}
+.skip:focus {
+  inset-block-start: var(--kiff-space-3);
+}
+
+.top {
+  border-block-end: 1px solid var(--kiff-border);
+}
+.top__inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--kiff-space-2) var(--kiff-space-5);
+  padding-block: var(--kiff-space-3);
+}
+.top__brand {
+  font-weight: var(--kiff-weight-bold);
+  font-size: var(--kiff-text-md);
+  color: var(--kiff-text);
+  text-decoration: none;
+}
+.top__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--kiff-space-1) var(--kiff-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* Links stay at least a finger tall on a phone. */
+.top__links a {
+  display: inline-block;
+  padding-block: var(--kiff-space-2);
+}
+
+.prose {
+  max-inline-size: 46rem;
+  padding-block: var(--kiff-space-7);
+}
+.prose section {
+  scroll-margin-block-start: var(--kiff-space-5);
+}
+
+.intro h1 {
+  font-size: var(--kiff-text-3xl);
+  line-height: var(--kiff-leading-tight);
+  text-wrap: balance;
+}
+.lead {
+  font-size: var(--kiff-text-lg);
+}
+.muted {
+  color: var(--kiff-text-muted);
+}
+.actions {
+  margin-block-end: var(--kiff-space-6);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--kiff-space-3);
+}
+
+/* One column on a phone, three cards side by side only when there is room. */
+.status-grid {
+  display: grid;
+  gap: var(--kiff-space-4);
+  grid-template-columns: minmax(0, 1fr);
+}
+.status-grid h3 {
+  margin-block-start: 0;
+}
+.status-grid ul {
+  margin: 0;
+  padding-inline-start: var(--kiff-space-5);
+  display: grid;
+  gap: var(--kiff-space-2);
+}
+
+code {
+  overflow-wrap: anywhere;
+}
+pre {
+  overflow-x: auto;
+}
+pre code {
+  overflow-wrap: normal;
+}
+
+.diagram {
+  margin: 0;
+}
+.diagram svg {
+  display: block;
+  inline-size: 100%;
+  max-inline-size: 28rem;
+  block-size: auto;
+  margin-inline: auto;
+}
+.diagram figcaption {
+  margin-block-start: var(--kiff-space-3);
+  color: var(--kiff-text-muted);
+  font-size: var(--kiff-text-sm);
+}
+.d-box {
+  fill: var(--kiff-surface);
+  stroke: var(--kiff-border-strong);
+  stroke-width: 1.5;
+}
+.d-box--main {
+  fill: var(--kiff-accent-3);
+  stroke: var(--kiff-accent-9);
+}
+.d-title,
+.d-sub,
+.d-note {
+  fill: var(--kiff-text);
+  font-family: var(--kiff-font-sans);
+}
+.d-title {
+  font-size: 15px;
+  font-weight: 600;
+}
+.d-sub {
+  font-size: 13px;
+}
+.d-mono {
+  font-family: var(--kiff-font-mono);
+  font-size: 12.5px;
+}
+.d-note {
+  font-size: 12px;
+  fill: var(--kiff-text-muted);
+}
+.d-line {
+  stroke: var(--kiff-text-muted);
+  stroke-width: 1.5;
+}
+.d-line--dashed {
+  stroke-dasharray: 5 4;
+}
+.d-arrow {
+  fill: var(--kiff-text-muted);
+}
+
+.foot {
+  border-block-start: 1px solid var(--kiff-border);
+  padding-block: var(--kiff-space-6);
+  color: var(--kiff-text-muted);
+  font-size: var(--kiff-text-sm);
+}
+
+@media (min-width: 64rem) {
+  .prose {
+    max-inline-size: 50rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
