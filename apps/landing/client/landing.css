@@ -42,6 +42,11 @@
   padding: 0;
   list-style: none;
 }
+/* The kit spaces list items apart (li + li); in this row that pushed every link but the
+   first one down. */
+.top__links li + li {
+  margin-block-start: 0;
+}
 /* Links stay at least a finger tall on a phone. */
 .top__links a {
   display: inline-block;

@@ -212,7 +212,7 @@
     </figure>
 
     <p>
-      The kit has one runtime dependency, <code>jose</code>. <code>core</code> has none. Apps
+      The kit depends only on <code>core</code> and <code>jose</code>. <code>core</code> has no dependencies. Apps
       never read the auth server's database. If the kit cannot decide, it returns an error or
       nothing, never a principal.
     </p>

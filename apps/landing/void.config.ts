@@ -2,6 +2,8 @@ import { defineConfig } from "void/config";
 
 export default defineConfig({
   head: {
+    // Screen readers pick their pronunciation from the page language.
+    htmlAttrs: { lang: "en" },
     meta: [
       // Without this, phones show a shrunken desktop page.
       { name: "viewport", content: "width=device-width, initial-scale=1" },
