@@ -79,6 +79,10 @@ Open work. **[Agent]** items a coding agent can do. **[Operator]** items need th
       Local dev and CI already run with it; production stays closed until this is done.
       No migration: the plugin's tables are unchanged.
 
+- [ ] **[Operator]** Landing page: after the PR is merged, `pnpm exec void connect --platform
+      cloudflare` then `pnpm run deploy` in `apps/landing`, so it serves
+      `https://bouncer.kiff.website`. Commit the `void.lock.json` it writes, as the other
+      apps do.
 - [ ] **[Operator]** Billing server (U1), when wanted: deploy it by
       `docs/guides/billing-server.md`.
 - [ ] **[Operator]** Billing server, before it faces untrusted load: add a rate limit

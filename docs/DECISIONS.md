@@ -691,3 +691,17 @@ section 4.
   Void plugin, so each app's Void entry points are listed in `.fallowrc.json`. `export` was
   dropped from symbols used only in their own file, and the unused `bouncer-core` dependency
   was removed from demo-app. See `docs/FALLOW.md`.
+
+## 2026-12-17: landing page at bouncer.kiff.website
+
+- `apps/landing` is a small Void app that serves the public home page at
+  `bouncer.kiff.website` (its root route). It has no auth, no database, no analytics and sets no
+  cookies, and uses the KIFF UI kit already pinned by `auth-server`. A separate app, because
+  `auth-server` is a template that others copy, and its `/` already redirects to login or
+  the account page, which the smoke scripts and users rely on.
+- The auth server stays at `auth.kiff.website` and the demo at `demo.kiff.website`: the
+  session cookie domain, the token issuer and every `BOUNCER_AUTH_URL` depend on the auth
+  address, so moving it would break issued tokens. Sign-in is unchanged; the landing page
+  does not link to it.
+- The domain is a Custom Domain in `apps/landing/void.config.ts`, like the other apps
+  (D15, 2026-11-12). It is not deployed yet.

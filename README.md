@@ -4,6 +4,8 @@ Shared auth for apps on KIFF's Full Stack Cloudflare stack. One auth server owns
 identity. Every app uses a small kit that turns a session cookie, API key or OAuth
 Bearer token into the same `Principal`, then asks `can()`.
 
+Home page: https://bouncer.kiff.website
+
 **Status:** pre-release, run by a small volunteer team. `@kiffcollective/bouncer-core` and
 `@kiffcollective/bouncer-kit` 0.1.0 are on npm. Until 1.0.0, minor versions may break
 things. The three apps are templates that you copy and deploy yourself.
@@ -19,6 +21,7 @@ things. The three apps are templates that you copy and deploy yourself.
 | `apps/auth-server`             | Template auth server (Void + Better Auth + D1)   |
 | `apps/demo-app`                | Example app using the kit                        |
 | `apps/billing-server`          | Template billing server: plans and usage (D31)   |
+| `apps/landing`                 | The public home page, served at bouncer.kiff.website |
 
 Opt-in metrics for KIFF apps are a separate package in
 [KIFFCollective/kiff-metrics](https://github.com/KIFFCollective/kiff-metrics).
@@ -311,6 +314,9 @@ KIFF Collective deployment. Before your first deploy, in each app you deploy:
 
 1. Delete `void.lock.json`.
 2. In `void.config.ts`, replace the `routes` domain with your own, or remove `routes`.
+
+The landing page in `apps/landing` is only the project's home page. You do not need to
+deploy a copy of it.
 
 Then, from the app's folder (start with `apps/auth-server`):
 

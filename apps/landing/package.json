@@ -1,0 +1,27 @@
+{
+  "name": "landing",
+  "private": true,
+  "description": "Bouncer's public landing page (bouncer.kiff.website). Static content, no auth.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "vp dev",
+    "build": "vp build",
+    "preview": "vp preview",
+    "check": "vp check",
+    "fix": "vp check --fix",
+    "test": "vp test run --passWithNoTests",
+    "deploy": "void deploy",
+    "postinstall": "void prepare"
+  },
+  "dependencies": {
+    "@kiffcollective/ui": "github:KIFFCollective/kiff-ui#42c724faa44a540b992fc6f5421efa6ade20d77d&path:/packages/ui",
+    "@void/svelte": "^1.14.0",
+    "svelte": "^5.60.2",
+    "void": "^1.14.0"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "vite-plus": "^1.10.0"
+  }
+}
