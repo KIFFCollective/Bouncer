@@ -16,12 +16,12 @@
   },
   "dependencies": {
     "@kiffcollective/ui": "github:KIFFCollective/kiff-ui#42c724faa44a540b992fc6f5421efa6ade20d77d&path:/packages/ui",
-    "@void/svelte": "^1.15.0",
-    "svelte": "^5.61.0",
-    "void": "^1.15.0"
+    "@void/svelte": "^1.18.1",
+    "svelte": "^5.61.1",
+    "void": "^1.18.1"
   },
   "devDependencies": {
-    "typescript": "^7.0.2",
-    "vite-plus": "^1.10.0"
+    "typescript": "^7.1.2",
+    "vite-plus": "^1.11.0"
   }
 }
