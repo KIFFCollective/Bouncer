@@ -17,22 +17,22 @@
     "secrets": "node scripts/secrets.mjs"
   },
   "dependencies": {
-    "@atcute/identity-resolver": "^3.0.1",
-    "@atcute/oauth-node-client": "^3.1.0",
-    "@better-auth/api-key": "^1.7.30",
-    "@better-auth/oauth-provider": "^1.7.30",
+    "@atcute/identity-resolver": "^3.0.2",
+    "@atcute/oauth-node-client": "^3.2.1",
+    "@better-auth/api-key": "^1.7.32",
+    "@better-auth/oauth-provider": "^1.7.32",
     "@kiffcollective/bouncer-core": "workspace:*",
     "@kiffcollective/ui": "github:KIFFCollective/kiff-ui#42c724faa44a540b992fc6f5421efa6ade20d77d&path:/packages/ui",
-    "@void/svelte": "^1.15.0",
-    "better-auth": "^1.7.30",
-    "svelte": "^5.61.0",
-    "void": "^1.15.0",
+    "@void/svelte": "^1.20.0",
+    "better-auth": "^1.7.32",
+    "svelte": "^5.63.0",
+    "void": "^1.20.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "devalue": "^6.0.4",
-    "typescript": "^7.0.2",
-    "vite-plus": "^1.10.0"
+    "typescript": "^7.1.2",
+    "vite-plus": "^1.12.0"
   },
   "secrets": {
     "project": "3b0d8959-9c3f-4470-b4ee-4893a98081c9",
