@@ -69,23 +69,25 @@ const OUTSIDE_START_PATHS = [
 const UNLINK_PATHS = ["/unlink-account"];
 
 /**
- * The Better Auth configuration for this server. Void calls it per request with its own
- * defaults (database, secret, base URL); `defaults` is spread first because Void does
- * not deep merge (TECH_STACK 8.1).
+ * The Better Auth configuration for this server. Void calls it once per origin with its
+ * own defaults (database, secret, base URL); `defaults` is spread first because Void
+ * does not deep merge (TECH_STACK 8.1).
+ *
+ * Per-request values (cookies, headers, path) are read inside Better Auth hooks via
+ * `context.request` / `context.headers` — the config function itself receives no request.
  */
 export function buildAuthOptions(
   defaults: BetterAuthOptions,
   env: Record<string, unknown>,
-  request: Request,
+  origin: string,
 ) {
   const settings = readAuthSettings(env);
   const outsideProviders = readOutsideProviders(env);
   const mockProvider = mockProviderPlugin(outsideProviders);
-  const requestOrigin = new URL(request.url).origin;
 
   return {
     ...defaults,
-    trustedOrigins: trustedOriginsFor(settings, requestOrigin),
+    trustedOrigins: trustedOriginsFor(settings, origin),
     session: {
       ...defaults.session,
       // Other apps validate sessions against this server. A cached session cookie would
@@ -207,7 +209,7 @@ export function buildAuthOptions(
       }),
       // The issuer is this server's origin, not `<origin>/api/auth`, so the discovery
       // documents sit at the root `/.well-known/*` paths, which routes/.well-known serves.
-      jwt({ disableSettingJwtHeader: true, jwt: { issuer: requestOrigin } }),
+      jwt({ disableSettingJwtHeader: true, jwt: { issuer: origin } }),
       apiKey(apiKeyConfigurations),
       oauthProvider(oauthProviderOptions(settings)),
       // A public client names its audience when it asks for authorization (D57).
@@ -216,14 +218,14 @@ export function buildAuthOptions(
       // AUTH_OUTSIDE_PROVIDERS lists atproto (D23).
       atprotoSignIn({
         provider: outsideProviders.find((provider) => provider.id === "atproto") ?? null,
-        origin: requestOrigin,
+        origin: origin,
         privateKey: env.AUTH_ATPROTO_PRIVATE_KEY,
         email: OUTSIDE_PLACEHOLDER_EMAIL,
       }),
       // Same for Mastodon: 404 unless listed, and only allowlisted instances (D28).
       mastodonSignIn({
         provider: outsideProviders.find((provider) => provider.id === "mastodon") ?? null,
-        origin: requestOrigin,
+        origin: origin,
         email: OUTSIDE_PLACEHOLDER_EMAIL,
         apps: d1MastodonApps,
       }),

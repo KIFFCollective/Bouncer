@@ -38,16 +38,27 @@
       <table>
         <thead>
           <tr>
-            <th>Meter</th><th>Kind</th><th>Granted</th><th>Adjustments</th><th>Used</th>
-            <th>Reserved</th><th>Left</th><th>Resets</th>
+            <th>Meter</th>
+            <th>Kind</th>
+            <th>Granted</th>
+            <th>Adjustments</th>
+            <th>Used</th>
+            <th>Reserved</th>
+            <th>Left</th>
+            <th>Resets</th>
           </tr>
         </thead>
         <tbody>
           {#each view.allowances as row (row.meter)}
             <tr>
-              <td>{row.meter}</td><td>{row.kind}</td><td>{row.granted ?? "no cap"}</td>
-              <td>{row.adjustments}</td><td>{row.used}</td><td>{row.reserved}</td>
-              <td>{row.remaining ?? "no cap"}</td><td>{row.resetsAt ?? "never"}</td>
+              <td>{row.meter}</td>
+              <td>{row.kind}</td>
+              <td>{row.granted ?? "no cap"}</td>
+              <td>{row.adjustments}</td>
+              <td>{row.used}</td>
+              <td>{row.reserved}</td>
+              <td>{row.remaining ?? "no cap"}</td>
+              <td>{row.resetsAt ?? "never"}</td>
             </tr>
           {/each}
         </tbody>
@@ -85,7 +96,9 @@
           {#each meters as meter (meter)}<option value={meter}>{meter}</option>{/each}
         </select>
       </label>
-      <label>Amount <input type="number" step="1" required bind:value={adjust.data.amount} /></label>
+      <label>
+        Amount <input type="number" step="1" required bind:value={adjust.data.amount} />
+      </label>
       <label>Reason <input required minlength="3" bind:value={adjust.data.reason} /></label>
       {#each Object.values(adjust.errors) as message}<p role="alert">{message}</p>{/each}
       <button disabled={adjust.pending}>Adjust</button>

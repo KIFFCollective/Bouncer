@@ -76,8 +76,8 @@
 <AppShell current="/keys">
   <PageHeader title="API keys" />
   <p>
-    Scripts and CLIs send a key as <code>Authorization: Bearer bnc_…</code>. A key you own acts
-    as you in one organization, and never with more than your current role allows there. An
+    Scripts and CLIs send a key as <code>Authorization: Bearer bnc_…</code>. A key you own acts as
+    you in one organization, and never with more than your current role allows there. An
     organization key belongs to the organization and keeps its permissions whoever leaves.
   </p>
 
@@ -97,21 +97,30 @@
       <form class="form" onsubmit={create}>
         <fieldset>
           <legend>Owner</legend>
-          <label class="kiff-check"><input type="radio" name="owner" value="user" bind:group={owner} />
-<span>Me</span></label>
+          <label class="kiff-check">
+            <input type="radio" name="owner" value="user" bind:group={owner} /> <span>Me</span>
+          </label>
           {#if orgs.some((o) => o.canManageKeys)}
             <label class="kiff-check">
               <input type="radio" name="owner" value="org" bind:group={owner} />
-<span>An organization</span></label>
+              <span>An organization</span>
+            </label>
           {/if}
         </fieldset>
         {#if errors.owner}<Alert variant="danger">{errors.owner}</Alert>{/if}
         <Field label="Organization">
           {#snippet children({ id, describedby, invalid })}
-            <select {id} aria-describedby={describedby} aria-invalid={invalid || undefined} name="organizationId" required bind:value={organizationId}>
+            <select
+              {id}
+              aria-describedby={describedby}
+              aria-invalid={invalid || undefined}
+              name="organizationId"
+              required
+              bind:value={organizationId}
+            >
               <option value="" disabled>Choose…</option>
               {#each selectable as org (org.id)}
-              <option value={org.id}>{org.name} (your role: {org.role})</option>
+                <option value={org.id}>{org.name} (your role: {org.role})</option>
               {/each}
             </select>
           {/snippet}
@@ -129,14 +138,23 @@
           {#each grantable as permission (permission)}
             <label class="kiff-check">
               <input type="checkbox" value={permission} bind:group={chosen} />
-<span><code>{permission}</code>
-              {#if descriptions[permission]}<small>{descriptions[permission]}</small>{/if}</span></label>
+              <span>
+                <code>{permission}</code>
+                {#if descriptions[permission]}<small>{descriptions[permission]}</small>{/if}
+              </span>
+            </label>
           {/each}
         </fieldset>
         {#if errors.permissions}<Alert variant="danger">{errors.permissions}</Alert>{/if}
         <Field label="Expires">
           {#snippet children({ id, describedby, invalid })}
-            <select {id} aria-describedby={describedby} aria-invalid={invalid || undefined} name="expiresInDays" bind:value={expiresInDays}>
+            <select
+              {id}
+              aria-describedby={describedby}
+              aria-invalid={invalid || undefined}
+              name="expiresInDays"
+              bind:value={expiresInDays}
+            >
               <option value="30">In 30 days</option>
               <option value="90">In 90 days</option>
               <option value={String(maxKeyDays)}>In {maxKeyDays} days</option>
@@ -146,7 +164,9 @@
         </Field>
         {#if errors.expiresInDays}<Alert variant="danger">{errors.expiresInDays}</Alert>{/if}
         {#if errors.form}<Alert variant="danger">{errors.form}</Alert>{/if}
-        <Button type="submit" variant="primary" disabled={pending || chosen.length === 0}>Create key</Button>
+        <Button type="submit" variant="primary" disabled={pending || chosen.length === 0}>
+          Create key
+        </Button>
       </form>
     {/if}
   </Card>
@@ -162,9 +182,9 @@
           <li>
             <div>
               <strong>{key.name}</strong> <code>{key.start}…</code> in {orgName(key.orgId)}:
-            {key.permissions.join(", ")}. Created {key.createdAt}{key.expiresAt
-              ? `, expires ${key.expiresAt}`
-              : ", never expires"}{key.lastUsedAt ? `, last used ${key.lastUsedAt}` : ""}.
+              {key.permissions.join(", ")}. Created {key.createdAt}{key.expiresAt
+                ? `, expires ${key.expiresAt}`
+                : ", never expires"}{key.lastUsedAt ? `, last used ${key.lastUsedAt}` : ""}.
             </div>
             <Button variant="danger" size="sm" onclick={() => revoke(key.id)}>Revoke</Button>
           </li>
@@ -183,9 +203,9 @@
             <li>
               <div>
                 <strong>{key.name}</strong> <code>{key.start}…</code> for {orgName(key.orgId)}:
-              {key.permissions.join(", ")}. Created {key.createdAt}{key.expiresAt
-                ? `, expires ${key.expiresAt}`
-                : ", never expires"}{key.lastUsedAt ? `, last used ${key.lastUsedAt}` : ""}.
+                {key.permissions.join(", ")}. Created {key.createdAt}{key.expiresAt
+                  ? `, expires ${key.expiresAt}`
+                  : ", never expires"}{key.lastUsedAt ? `, last used ${key.lastUsedAt}` : ""}.
               </div>
               <Button variant="danger" size="sm" onclick={() => revoke(key.id)}>Revoke</Button>
             </li>
