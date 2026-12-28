@@ -50,9 +50,7 @@
     return `${signUpUrl}?invitation=${encodeURIComponent(invitationId)}`;
   }
 
-  const invitable = $derived(
-    organizations.filter((o) => o.role === "owner" || o.role === "admin"),
-  );
+  const invitable = $derived(organizations.filter((o) => o.role === "owner" || o.role === "admin"));
 </script>
 
 <AppShell current="/account">
@@ -67,8 +65,8 @@
 
   {#if setupTokenStillSet}
     <Alert variant="danger">
-      Setup is complete. Remove the <code>AUTH_SETUP_TOKEN</code> secret from this server now; it
-      is no longer needed.
+      Setup is complete. Remove the <code>AUTH_SETUP_TOKEN</code> secret from this server now; it is
+      no longer needed.
     </Alert>
   {/if}
 
@@ -120,19 +118,32 @@
               placeholder="alice.bsky.social"
               autocapitalize="none"
               spellcheck="false"
-              required />
+              required
+            />
           </Field>
         {/if}
         {#if provider.instances.length === 1}
-        <input type="hidden" name="instance" value={provider.instances[0]} />
+          <input type="hidden" name="instance" value={provider.instances[0]} />
         {:else if provider.instances.length > 1}
-        <Field label={`${provider.label} server`}>
-          {#snippet children({ id, describedby, invalid })}
-            <select {id} aria-describedby={describedby} aria-invalid={invalid || undefined} name="instance" required>{#each provider.instances as host (host)}<option value={host}>{host}</option>{/each}</select>
-          {/snippet}
-        </Field>
+          <Field label={`${provider.label} server`}>
+            {#snippet children({ id, describedby, invalid })}
+              <select
+                {id}
+                aria-describedby={describedby}
+                aria-invalid={invalid || undefined}
+                name="instance"
+                required
+              >
+                {#each provider.instances as host (host)}<option value={host}>{host}</option>{/each}
+              </select>
+            {/snippet}
+          </Field>
         {/if}
-        <Button type="submit">Link {provider.label}{provider.instances.length === 1 ? ` (${provider.instances[0]})` : ""}</Button>
+        <Button type="submit">
+          Link {provider.label}{provider.instances.length === 1
+            ? ` (${provider.instances[0]})`
+            : ""}
+        </Button>
       </form>
     {/each}
   </Card>
@@ -144,7 +155,10 @@
       <ul class="rows">
         {#each organizations as organization (organization.id)}
           <li>
-            <div><strong>{organization.name}</strong> ({organization.slug}), your role: {organization.role}</div>
+            <div>
+              <strong>{organization.name}</strong> ({organization.slug}), your role:
+              {organization.role}
+            </div>
             {#if organization.pendingInvitations.length > 0}
               <ul>
                 {#each organization.pendingInvitations as invitation (invitation.id)}
@@ -165,17 +179,24 @@
     <Card title="Invite someone" level={2}>
       <p>
         No email is sent. After inviting, send the person the invitation link shown under the
-        organization above. They create their account from it with the invited address, then
-        accept the invitation on this page. Anyone holding the link can claim that address,
-        so share it privately.
+        organization above. They create their account from it with the invited address, then accept
+        the invitation on this page. Anyone holding the link can claim that address, so share it
+        privately.
       </p>
       <Form class="form" form={inviteForm}>
         <Field label="Organization">
           {#snippet children({ id, describedby, invalid })}
-            <select {id} aria-describedby={describedby} aria-invalid={invalid || undefined} name="organizationId" required bind:value={inviteForm.data.organizationId}>
+            <select
+              {id}
+              aria-describedby={describedby}
+              aria-invalid={invalid || undefined}
+              name="organizationId"
+              required
+              bind:value={inviteForm.data.organizationId}
+            >
               <option value="" disabled>Choose…</option>
               {#each invitable as organization (organization.id)}
-              <option value={organization.id}>{organization.name}</option>
+                <option value={organization.id}>{organization.name}</option>
               {/each}
             </select>
           {/snippet}
@@ -186,7 +207,13 @@
         {#if inviteForm.errors.email}<Alert variant="danger">{inviteForm.errors.email}</Alert>{/if}
         <Field label="Role">
           {#snippet children({ id, describedby, invalid })}
-            <select {id} aria-describedby={describedby} aria-invalid={invalid || undefined} name="role" bind:value={inviteForm.data.role}>
+            <select
+              {id}
+              aria-describedby={describedby}
+              aria-invalid={invalid || undefined}
+              name="role"
+              bind:value={inviteForm.data.role}
+            >
               <option value="member">Member</option>
               <option value="admin">Admin</option>
             </select>

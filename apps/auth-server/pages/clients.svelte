@@ -81,8 +81,9 @@
     breadcrumbs={[{ label: "Your account", href: "/account" }, { label: "OAuth clients" }]}
   />
   <p>
-    Issuer <code>{issuer}</code>. Discovery at <code>{issuer}/.well-known/openid-configuration</code>.
-    Clients must name the app they call as <code>resource</code>, or they get no usable token.
+    Issuer <code>{issuer}</code>. Discovery at
+    <code>{issuer}/.well-known/openid-configuration</code>. Clients must name the app they call as
+    <code>resource</code>, or they get no usable token.
   </p>
 
   {#if created}
@@ -106,11 +107,12 @@
           <legend>Kind</legend>
           <label class="kiff-check">
             <input type="radio" name="kind" value="web" bind:group={kind} />
-<span>Web app (people sign in)</span></label>
+            <span>Web app (people sign in)</span>
+          </label>
           <label class="kiff-check">
             <input type="radio" name="kind" value="machine" bind:group={kind} />
-<span>Machine (client
-            credentials, no person)</span></label>
+            <span>Machine (client credentials, no person)</span>
+          </label>
         </fieldset>
         <Field label="Name">
           <Input name="name" required maxlength="100" bind:value={name} />
@@ -123,15 +125,16 @@
           {#if errors.redirectUris}<Alert variant="danger">{errors.redirectUris}</Alert>{/if}
           <label class="kiff-check">
             <input type="checkbox" bind:checked={firstParty} />
-<span>First-party app: skip the consent
-            screen</span></label>
+            <span>First-party app: skip the consent screen</span>
+          </label>
         {/if}
         <fieldset>
           <legend>Apps it may call</legend>
           {#each resources as resource (resource)}
             <label class="kiff-check">
               <input type="checkbox" value={resource} bind:group={chosenResources} />
-<span><code>{resource}</code></span></label>
+              <span><code>{resource}</code></span>
+            </label>
           {/each}
         </fieldset>
         {#if errors.resources}<Alert variant="danger">{errors.resources}</Alert>{/if}
@@ -140,7 +143,8 @@
           {#each scopeChoices as scope (scope)}
             <label class="kiff-check">
               <input type="checkbox" value={scope} bind:group={chosenScopes} />
-<span><code>{scope}</code></span></label>
+              <span><code>{scope}</code></span>
+            </label>
           {/each}
         </fieldset>
         {#if errors.scopes}<Alert variant="danger">{errors.scopes}</Alert>{/if}
@@ -161,13 +165,15 @@
           <li>
             <div>
               <strong>{client.name}</strong> ({client.kind}{client.firstParty
-              ? ", first-party"
-              : ""}) <code>{client.clientId}</code>: {client.scopes.join(", ")}
-            {#if client.redirectUris.length > 0}
-              <br />Redirects: {client.redirectUris.join(", ")}
-            {/if}
+                ? ", first-party"
+                : ""}) <code>{client.clientId}</code>: {client.scopes.join(", ")}
+              {#if client.redirectUris.length > 0}
+                <br />Redirects: {client.redirectUris.join(", ")}
+              {/if}
             </div>
-            <Button variant="danger" size="sm" onclick={() => remove(client.clientId)}>Delete</Button>
+            <Button variant="danger" size="sm" onclick={() => remove(client.clientId)}>
+              Delete
+            </Button>
           </li>
         {/each}
       </ul>

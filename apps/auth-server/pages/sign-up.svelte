@@ -48,19 +48,32 @@
               autocomplete="username"
               autocapitalize="none"
               spellcheck="false"
-              required />
+              required
+            />
           </Field>
         {/if}
         {#if provider.instances.length === 1}
-        <input type="hidden" name="instance" value={provider.instances[0]} />
+          <input type="hidden" name="instance" value={provider.instances[0]} />
         {:else if provider.instances.length > 1}
-        <Field label={`${provider.label} server`}>
-          {#snippet children({ id, describedby, invalid })}
-            <select {id} aria-describedby={describedby} aria-invalid={invalid || undefined} name="instance" required>{#each provider.instances as host (host)}<option value={host}>{host}</option>{/each}</select>
-          {/snippet}
-        </Field>
+          <Field label={`${provider.label} server`}>
+            {#snippet children({ id, describedby, invalid })}
+              <select
+                {id}
+                aria-describedby={describedby}
+                aria-invalid={invalid || undefined}
+                name="instance"
+                required
+              >
+                {#each provider.instances as host (host)}<option value={host}>{host}</option>{/each}
+              </select>
+            {/snippet}
+          </Field>
         {/if}
-        <Button type="submit">Continue with {provider.label}{provider.instances.length === 1 ? ` (${provider.instances[0]})` : ""}</Button>
+        <Button type="submit">
+          Continue with {provider.label}{provider.instances.length === 1
+            ? ` (${provider.instances[0]})`
+            : ""}
+        </Button>
       </form>
     {/each}
     <p>Or create a password:</p>
@@ -82,7 +95,8 @@
         autocomplete="new-password"
         minlength="8"
         required
-        bind:value={form.data.password} />
+        bind:value={form.data.password}
+      />
     </Field>
     {#if form.errors.password}<Alert variant="danger">{form.errors.password}</Alert>{/if}
     {#if setup}
@@ -92,7 +106,8 @@
           name="setupToken"
           autocomplete="off"
           required
-          bind:value={form.data.setupToken} />
+          bind:value={form.data.setupToken}
+        />
       </Field>
       {#if form.errors.setupToken}<Alert variant="danger">{form.errors.setupToken}</Alert>{/if}
     {/if}
