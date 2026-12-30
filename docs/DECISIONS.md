@@ -714,3 +714,10 @@ section 4.
   platform from the ignored `.void/project.json` and otherwise asks for a Void login.
 - `.void/`, `.void-wrangler.jsonc` and `.env` stay ignored.
 - `billing-server` and `landing` are unchanged.
+
+## 2026-12-29: CI deploys auth-server on merge to main (Operator)
+
+- `deploy.yml` runs on pushes to `main` only, calls `ci.yml` and then deploys `auth-server`,
+  with secrets from the GitHub Environment `production`. CI does not push Worker secrets.
+- The run fails if the deploy changes `void.lock.json`, because CI cannot commit it.
+- Only `auth-server` for now. `demo-app`, `billing-server` and `landing` are a follow-up.
