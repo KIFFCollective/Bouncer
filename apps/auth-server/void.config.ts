@@ -18,6 +18,8 @@ export default defineConfig({
   // void.lock.json but not this file, so every custom domain must be listed here too, or the
   // next deploy removes it (docs/ISSUES.md). The custom domain is from D15.
   cloudflare: {
+    // The deployment's account, so deploys on a new machine or CI never have to pick one.
+    account_id: "2410c4a296b515d5b4d9084926ecc4f2",
     workers_dev: true,
     preview_urls: true,
     routes: [{ pattern: "auth.kiff.website", custom_domain: true }],
