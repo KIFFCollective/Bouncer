@@ -705,3 +705,12 @@ section 4.
   does not link to it.
 - The domain is a Custom Domain in `apps/landing/void.config.ts`, like the other apps
   (D15, 2026-11-12). It is not deployed yet.
+
+## 2026-12-29: deploy files (Operator)
+
+- `auth-server` and `demo-app` deploy from a fresh checkout with only environment variables:
+  `void.lock.json` is committed, `void.config.ts` pins `cloudflare.account_id`, and the
+  `deploy` scripts pass `--platform cloudflare`. Without the flag, Void 1.20.0 picks its
+  platform from the ignored `.void/project.json` and otherwise asks for a Void login.
+- `.void/`, `.void-wrangler.jsonc` and `.env` stay ignored.
+- `billing-server` and `landing` are unchanged.

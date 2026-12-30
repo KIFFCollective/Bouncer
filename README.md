@@ -316,6 +316,7 @@ Before your first deploy, in each template app you deploy:
 
 1. Delete `void.lock.json`.
 2. In `void.config.ts`, replace the `routes` domain with your own, or remove `routes`.
+   Replace `account_id` with your own Cloudflare account ID, or remove it.
 
 The landing app is the project's own home page. Its `void.lock.json` is committed and is
 meant to stay; you do not need to deploy a copy of it.
@@ -334,6 +335,26 @@ Create the administrator at `<your URL>/sign-up?setup` straight away, then remov
 that share a session cookie need custom domains under one parent domain, set as
 `AUTH_COOKIE_DOMAIN`; this does not work on `workers.dev`. For the billing server see
 `docs/guides/billing-server.md`.
+
+### Deploy from a new machine or CI
+
+`auth-server` and `demo-app` need nothing copied by hand. `void.config.ts` names the account,
+`void.lock.json` holds the Worker name, resource IDs and migration history, and the deploy
+script names the platform. Do not run `void account login` or `void cloudflare login`. Set:
+
+- `CLOUDFLARE_API_TOKEN`: a token that can edit Workers and D1 in the account.
+- `CLOUDFLARE_WORKERS_SUBDOMAIN`: the account's `workers.dev` subdomain.
+
+```sh
+pnpm install --frozen-lockfile
+cd apps/auth-server
+pnpm run deploy
+```
+
+If a deploy changes `void.lock.json`, commit it.
+
+`void secret` and `pnpm run secrets` take no platform flag. Before using them on a new
+machine, run `pnpm exec void connect --platform cloudflare` once in the app's folder.
 
 ## Docs
 

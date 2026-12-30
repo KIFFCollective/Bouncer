@@ -1,6 +1,7 @@
 {
   "version": 1,
   "source": {
+    "account_id": "2410c4a296b515d5b4d9084926ecc4f2",
     "workers_dev": true,
     "preview_urls": true,
     "routes": [

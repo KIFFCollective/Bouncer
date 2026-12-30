@@ -11,7 +11,7 @@
     "check": "vp check",
     "fix": "vp check --fix",
     "test": "vp test run --passWithNoTests",
-    "deploy": "void deploy",
+    "deploy": "void deploy --platform cloudflare",
     "postinstall": "void prepare"
   },
   "dependencies": {
