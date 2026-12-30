@@ -353,6 +353,10 @@ pnpm run deploy
 
 If a deploy changes `void.lock.json`, commit it.
 
+`.github/workflows/deploy.yml` deploys `auth-server` on every push to `main`, after CI
+passes. It reads both variables from the GitHub Environment `production` and skips the deploy
+while `CLOUDFLARE_API_TOKEN` is not set. `demo-app` is still deployed by hand.
+
 `void secret` and `pnpm run secrets` take no platform flag. Before using them on a new
 machine, run `pnpm exec void connect --platform cloudflare` once in the app's folder.
 
