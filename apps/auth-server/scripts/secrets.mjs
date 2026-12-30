@@ -6,7 +6,7 @@
 
 import { execFileSync, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { stripVTControlCharacters } from "node:util";
@@ -222,6 +222,16 @@ function workerName({ required = true } = {}) {
   }
 }
 
+// `void secret` has no --platform flag. It reads the choice from .void/project.json, which
+// is gitignored, so a new machine or CI does not have it and Void would ask for a Void
+// platform login. Write it only when nothing has chosen a platform yet.
+function selectCloudflare() {
+  const file = ".void/project.json";
+  if (existsSync(file)) return;
+  mkdirSync(".void", { recursive: true });
+  writeFileSync(file, '{ "platform": "cloudflare" }\n');
+}
+
 // Void's CLI run with this Node, never through a shell or pnpm: no argument is parsed by
 // cmd.exe, and pnpm cannot start an install first.
 function runVoid(args, input = "") {
@@ -229,6 +239,7 @@ function runVoid(args, input = "") {
   if (!existsSync(pkgFile)) fail("Void is not installed. Run pnpm install.");
   const pkg = JSON.parse(readFileSync(pkgFile, "utf8"));
   const bin = typeof pkg.bin === "string" ? pkg.bin : pkg.bin?.void;
+  selectCloudflare();
   const r = spawnSync(process.execPath, [resolve("node_modules/void", bin), ...args], {
     input,
     encoding: "utf8",
