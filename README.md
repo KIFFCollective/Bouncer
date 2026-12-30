@@ -357,8 +357,9 @@ If a deploy changes `void.lock.json`, commit it.
 passes. It reads both variables from the GitHub Environment `production` and skips the deploy
 while `CLOUDFLARE_API_TOKEN` is not set. `demo-app` is still deployed by hand.
 
-`void secret` and `pnpm run secrets` take no platform flag. Before using them on a new
-machine, run `pnpm exec void connect --platform cloudflare` once in the app's folder.
+`void secret` takes no platform flag. Before using it on a new machine, run
+`pnpm exec void connect --platform cloudflare` once in the app's folder. `pnpm run secrets`
+chooses Cloudflare itself and does not need this.
 
 ## Docs
 
